@@ -6,5 +6,6 @@ Builds **dependency graphs** for a opened project:
 2. An **external** graph (libraries, sibling projects, registry deps).
 
 The xref:components/project-visualizer.adoc[Project Visualizer] consumes this output together with **control-tree** edges (framework orchestrates library — Next.js over React) and xref:reference/definition-files.adoc#interaction-layout-profiles[interaction layout profiles] for command routing at the repo root.
+The xref:components/dependency-status-graph.adoc[Dependency Status Graph] aggregates these graphs across repositories to compute freshness, breakage, and transitive downstream implications.
 
-Renderer and graph UI: Project Visualizer spec. This component owns graph construction and cache serialization only.
+Renderer and graph UI: Project Visualizer (per-project blueprint) and Dependency Status Graph (cross-repo health and notifications). This component owns graph construction and cache serialization only.

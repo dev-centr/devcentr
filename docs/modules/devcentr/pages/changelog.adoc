@@ -1,5 +1,12 @@
 = Changelog
 
+== 2026-11-23
+
+=== Dependency Status Graph specification
+
+* Added the xref:specifications:components/dependency-status-graph.adoc[Dependency Status Graph] component spec: cross-repo dependency calculator and live status graph for outdated or broken dependencies, transitive ripple modeling, prior-art comparison, DevCentr notifications deep-linking back to the graph, and a top menu button to open the Activity Log.
+* Detail: xref:changelog-details/2026-11-23 - dependency-status-graph-spec.adoc[Dependency Status Graph specification].
+
 == 2026-11-21
 
 === Rules editor stays in the app

@@ -1,0 +1,124 @@
+= Dependency Status Graph
+:description: Cross-repository dependency calculator and live status graph in DevCentr that detects outdated or broken dependencies, surfaces transitive implications, sends notifications linking back to the graph, and exposes the Activity Log from its top bar.
+:page-audience: Developers and maintainers
+:page-usage-context: Component specification for the DevCentr desktop app — cross-repo dependency health, transitive impact detection, notifications, and Activity Log integration
+:page-orig-author: Ryan Johnson
+:page-last-author: name=Ryan Johnson; harness=Antigravity; model=Gemini 4 Neon
+:page-last-edited: 2026-11-23
+:page-created: 2026-11-23
+:page-published: 2026-11-23
+:page-diataxis: reference
+:page-doc-type: specification
+:page-status: draft
+:page-keywords: dependency status graph, dependency calculator, transitive dependencies, notifications, activity log
+:page-lang: en
+
+ifndef::page-context-active[]
+[.page-context.page-context-lead]
+****
+Audience role:: {page-audience}
+Original author:: {page-orig-author}
+Latest contributor:: {page-last-author}
+Last updated:: {page-last-edited}
+****
+endif::[]
+
+Developers working across a multi-repository hive routinely ship a library, extension, or compose pack and face an immediate ripple problem: downstream packages, hubs, and apps still pin the older release, or a breaking change quietly invalidates a consumer several hops away.
+Asking an AI agent to blindly cascade recursive bumps is risky, while relying on chat prompts or memory guarantees missed updates.
+
+The **Dependency Status Graph** is a dependency calculator and interactive UI in DevCentr that models dependencies across repositories, evaluates freshness and breakage continuously, issues actionable notifications, and lets developers inspect both the live status graph and its event history from one surface.
+
+[mermaid]
+----
+flowchart LR
+  M["Dependency Modeler\n(manifests, git pins, lockfiles)"] --> C["Dependency Calculator\n(freshness, ranges, breakage)"]
+  C --> G["Dependency Status Graph UI\n(Top bar: Activity Log button)"]
+  C --> N["DevCentr Notifications\n(outdated / broken / ripple)"]
+  N -->|deep link to node| G
+  G -->|top menu button| A["Activity Log\n(detections, bumps, fixes)"]
+----
+
+== What it owns
+
+The Dependency Status Graph builds on xref:components/dependency-modeler.adoc[Dependency Modeler] (which extracts intra-project and external edges) and pairs with xref:components/project-visualizer.adoc[Project Visualizer] (which renders single-repo architecture and command routing).
+
+[cols="1,2",options="header"]
+|===
+| Responsibility | Behavior
+
+| **Cross-repo dependency graph**
+| Models edges across repositories in the hive and external registries — including npm/pnpm packages, git tag pins (for example `github:org/repo#vX.Y.Z`), compose packs (such as `facto-stack`), DUB packages, Cargo crates, and Antora content sources.
+
+| **Dependency calculator**
+| Computes node and edge state whenever a local repo, upstream tag, registry version, or build result changes: `current`, `outdated` (direct pin behind latest compatible release), `transitively-outdated` (downstream of a stale pack/library), `breaking-available` (major/incompatible update exists), and `broken` (missing ref, failed resolution, failed test/build, or constraint conflict).
+
+| **Implication & ripple modeling**
+| Given a release or edit on node _A_, calculates the affected downstream closure (_A_ → _B_ → _C_) before anything is bumped automatically, showing which hops require explicit version bumps vs rolling-tag refreshes vs rebuilds.
+
+| **Notifications**
+| Issues DevCentr desktop notifications when a dependency becomes outdated, transitively stale, or broken. Every notification carries a deep link that opens the **Dependency Status Graph** focused on the offending node and its downstream impact path.
+
+| **Activity Log integration**
+| The top bar of the Dependency Status Graph view includes a dedicated **menu button to open the Activity Log**, letting the user review the timeline of detected staleness, breakages, bumps, dismissed alerts, and resolved states.
+|===
+
+== UI requirements
+
+1. **Top bar & Activity Log button:**
+   * The Dependency Status Graph header/toolbar **must include a menu button at its top to open the Activity Log**.
+   * Opening the Activity Log from the graph preserves context (allowing quick filtering to dependency events or returning to the highlighted node).
+2. **Notification deep links:**
+   * Notifications issued by the dependency calculator display the affected dependency, status (`outdated`, `transitively outdated`, or `broken`), and impacted consumer count.
+   * Clicking a notification opens the **Dependency Status Graph** and focuses/selects the relevant node and edges.
+3. **Graph status encoding:**
+   * Nodes and edges visually distinguish `current`, `outdated`, `transitively-outdated`, and `broken` states (never relying on color alone — pair with status badges/icons and text labels).
+   * Clicking any node opens an inspector panel listing pinned version vs latest available version, upstream causes, downstream affected repos, and safe actions (open repo, queue bump, inspect breakage, mute/snooze).
+4. **Controlled action, not blind recursion:**
+   * Rather than silently triggering uncontrolled recursive auto-bumps across every repo on disk, the calculator surfaces exact implications and lets the developer (or an explicitly configured policy per edge/pack, such as auto-bumping a compose pack) approve or automate bumps with full audit visibility in the Activity Log.
+
+== Prior art and adjacent tools
+
+Several existing tools cover slices of this space, but none combine a local-first, polyglot, cross-repo transitive implication graph with desktop notifications and an integrated activity log:
+
+[cols="1,2,2",options="header"]
+|===
+| Tool / category | What it already does well | Where the gap remains
+
+| **Renovate / Dependabot**
+| Automated per-repository dependency update PRs across many ecosystems.
+| Operates repository by repository; does not render a live cross-repo implication graph across a developer's multi-repo hive or explain transitive pack → hub ripple before PRs fan out.
+
+| **GitHub Dependency Graph & SBOMs (SPDX / CycloneDX)**
+| Static dependency inventory and security advisory alerts per repository.
+| Primarily security/inventory snapshots on a host; does not track live local-workspace breakage, git-tag compose packs, or transitive freshness across independent owned repos.
+
+| **Nx / Turborepo / Bazel project graphs**
+| Interactive dependency and task graphs with affected-target calculation.
+| Scoped to a single monorepo; breaks down when projects span dozens of independent polyglot repositories linked by git tags, registries, and docs playbooks.
+
+| **Internal Developer Portals (Backstage, Cortex, OpsLevel, Port)**
+| Closest concept in enterprise web tooling — cross-repo service catalogs, dependency maps, and health scorecards.
+| Heavy server-hosted enterprise web platforms focused on org governance rather than a fast, local-first desktop control plane tied directly to a developer's checkouts and notifications.
+
+| **deps.dev (Open Source Insights)**
+| Interactive dependency graph explorer for public package ecosystems.
+| Read-only public registry explorer; does not monitor private/owned repos, local edits, git pins, or live breakage state.
+|===
+
+DevCentr's Dependency Status Graph aims to bring monorepo-grade affected-graph clarity and portal-grade cross-repo visibility into a **local-first desktop workflow** across polyglot multi-repo hives.
+
+== Related components
+
+* xref:components/dependency-modeler.adoc[Dependency Modeler] — builds the underlying intra-project and external dependency graphs consumed by the calculator.
+* xref:components/project-visualizer.adoc[Project Visualizer] — renders single-project Live Blueprints (dependency + control trees and command routing).
+* xref:components/git-repository-manager.adoc[Git Repository Manager] — repository inventory and remote state across the workspace hive.
+* xref:components/ecosystem-management.adoc[Ecosystem Management] — registry and language ecosystem integration.
+
+== Implementation status
+
+* [ ] Cross-repo graph aggregation on top of Dependency Modeler outputs (manifests, git pins, lockfiles, Antora playbooks)
+* [ ] Dependency calculator (staleness, transitive ripple closure, breakage detection)
+* [ ] Dependency Status Graph canvas UI with status badges, impact highlighting, and node inspector
+* [ ] Top menu button in the Dependency Status Graph view to open the Activity Log
+* [ ] DevCentr notification emitter with deep links back to the focused node in the Dependency Status Graph
+* [ ] Optional per-edge / per-pack automation policies (e.g., opt-in compose-pack bump workflows audited in the Activity Log)

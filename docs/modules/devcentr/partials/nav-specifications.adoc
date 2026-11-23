@@ -1,5 +1,6 @@
 ** Components
 *** xref:specifications:components/dependency-modeler.adoc[Dependency Modeler]
+*** xref:specifications:components/dependency-status-graph.adoc[Dependency Status Graph]
 *** xref:specifications:components/project-visualizer.adoc[Project Visualizer]
 *** xref:specifications:components/project-recognizer.adoc[Project Recognizer]
 *** xref:specifications:components/ai-config-interface.adoc[AI Config Interface]

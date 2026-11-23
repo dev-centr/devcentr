@@ -1,0 +1,12 @@
+= 2026-11-23
+
+:hide-page:
+:navtree-parent: changelog.adoc
+
+== Dependency Status Graph specification
+
+Added xref:specifications:components/dependency-status-graph.adoc[Dependency Status Graph] under Specifications → Components and cross-linked it from `dependency-modeler.adoc`, `project-visualizer.adoc`, and `nav-specifications.adoc`.
+
+* Defines a cross-repository dependency calculator and status graph UI that tracks `current`, `outdated`, `transitively-outdated`, `breaking-available`, and `broken` states across polyglot repos, git tag pins, compose packs, and registries.
+* Requires DevCentr notifications that link directly back to the affected node in the Dependency Status Graph, plus a menu button at the top of the graph view to open the Activity Log.
+* Includes a prior-art comparison against Renovate/Dependabot, GitHub Dependency Graph/SBOMs, monorepo build graphs (Nx/Turborepo/Bazel), enterprise Internal Developer Portals (Backstage/Cortex/OpsLevel/Port), and deps.dev.

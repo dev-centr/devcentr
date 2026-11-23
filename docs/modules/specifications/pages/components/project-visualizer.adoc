@@ -155,6 +155,7 @@ Ship curated profiles in DevCentr releases; run harvest in CI or on demand when 
 
 * xref:components/project-recognizer.adoc[Project Recognizer] — stack detection; feeds `stackRef` matching.
 * xref:components/dependency-modeler.adoc[Dependency Modeler] — module and external dependency graphs.
+* xref:components/dependency-status-graph.adoc[Dependency Status Graph] — cross-repository freshness, breakage, transitive implications, notifications, and Activity Log link.
 * xref:components/role-topology-composer.adoc[Role Topology Composer] — layered *environment* stacks (AI, toolchains); orthogonal to per-repo blueprint.
 * xref:reference/definition-files.adoc#interaction-layout-profiles[Definition files — interaction layout profiles]
 * xref:general-knowledge::reference/pnpm-run-routing.adoc[pnpm run routing] — reference prose for Node monorepos (linked from pnpm profile).
