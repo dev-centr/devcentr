@@ -1,6 +1,7 @@
 module modules.helpers.registry;
 
 import modules.helpers.model;
+import modules.helpers.scm_adapter : WatchedServiceSpec, probeWindowsService;
 import modules.system_overview.windows_path_setup : probeWindowsPathSetup;
 import std.algorithm : canFind;
 import std.datetime.systime : Clock, SysTime;
@@ -267,19 +268,23 @@ private HelperEntry probeRulesDaemonHelper()
 }
 
 /// Probe 5: Install Coordinator (`workspace/install`, `network/local-http` | `daemon` | `coordinator`).
+/// Checks both user-session daemon process AND Windows SCM/NSSM service (`DevCentrInstallCoordinator`).
 private HelperEntry probeInstallCoordinatorHelper()
 {
-    HelperEntry h;
-    h.id = "install-coordinator";
-    h.title = "Install Coordinator";
-    h.taxonomy = HelperTaxonomy(
+    auto scmSpec = WatchedServiceSpec(
+        "install-coordinator",
+        "DevCentrInstallCoordinator",
+        "Install Coordinator",
+        "Serializes Windows MSI installations in a background queue (with local UI on 127.0.0.1:17420) so parallel installs never collide on error 1618.",
         ["workspace/install", "network/local-http"],
-        [HelperRuntime.daemon],
-        [HelperRole.coordinator]
+        [HelperRole.coordinator],
+        "https://github.com/dev-centr/install-coordinator"
     );
-    h.shortDescription = "Serializes Windows MSI installations in a background queue (with local UI on 127.0.0.1:17420) so parallel installs never collide on error 1618.";
-    h.docsUrl = "https://github.com/dev-centr/install-coordinator";
+    auto h = probeWindowsService(scmSpec);
+    if (h.installed)
+        return h;
 
+    // Fall back to user-session process detection if not registered as an SCM/NSSM service
     bool running = isProcessRunning("install-coordinator");
     if (running)
     {
@@ -287,7 +292,7 @@ private HelperEntry probeInstallCoordinatorHelper()
         h.enabled = true;
         h.health = HelperHealth.healthy;
         h.statusBadge = "RUNNING";
-        h.auditDetails ~= "install-coordinator daemon active (UI: http://127.0.0.1:17420/ui).";
+        h.auditDetails ~= "install-coordinator user-session daemon active (UI: http://127.0.0.1:17420/ui).";
     }
     else
     {
@@ -295,7 +300,7 @@ private HelperEntry probeInstallCoordinatorHelper()
         h.installed = installed;
         h.health = installed ? HelperHealth.inactive : HelperHealth.available;
         h.statusBadge = installed ? "STOPPED" : "AVAILABLE";
-        h.auditDetails ~= installed ? "install-coordinator binary present, daemon currently idle/stopped." : "Not installed on PATH.";
+        h.auditDetails ~= installed ? "install-coordinator binary present, daemon currently idle/stopped." : "Not installed on PATH or SCM.";
     }
     return h;
 }

@@ -125,6 +125,25 @@ class HelpersStatusPanel : VerticalLayout
         renderCards();
     }
 
+    /// Deep-link entry point (e.g. `DevCentr.exe --mode=helpers --helper=explorer-path-fix`).
+    void focusHelper(string helperId)
+    {
+        refresh();
+        if (helperId.length == 0)
+            return;
+        foreach (e; _allEntries)
+        {
+            if (e.id == helperId)
+            {
+                if (_searchBox !is null)
+                    _searchBox.text = to!dstring(e.title);
+                renderCards();
+                showAuditDialog(e);
+                return;
+            }
+        }
+    }
+
     private void renderCards()
     {
         _cardsContainer.removeAllChildren();

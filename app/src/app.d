@@ -77,6 +77,8 @@ class DevCenterApp {
     string selectedHost;      /// When owner/org selected
     string selectedOwner;     /// When org selected (for profile panel)
     string pendingOpenPath;   /// From --mode=open --path=…
+    bool pendingOpenHelpers;  /// From --mode=helpers
+    string pendingHelperId;   /// From --helper=<id> deep-link
     enum BrowserItemType { host, owner, repo }
     struct BrowserItem { BrowserItemType type; string host; string owner; RepoNode repo; }
     BrowserItem[] browserItems; /// Maps list index to item type
@@ -1004,8 +1006,35 @@ extern (C) int UIAppMain(string[] args) {
     auto app = new DevCenterApp();
     if (la.mode == "open" && la.path.length)
         app.pendingOpenPath = la.path;
+    if (la.mode == "helpers")
+        app.pendingOpenHelpers = true;
+    foreach (a; args)
+    {
+        if (a == "--mode=helpers" || a == "devcentr://helpers")
+            app.pendingOpenHelpers = true;
+        else if (a.length > 9 && a[0 .. 9] == "--helper=")
+        {
+            app.pendingOpenHelpers = true;
+            app.pendingHelperId = a[9 .. $];
+        }
+        else if (a.length > 19 && a[0 .. 19] == "devcentr://helpers/")
+        {
+            app.pendingOpenHelpers = true;
+            app.pendingHelperId = a[19 .. $];
+        }
+    }
     app.createUI();
-    if (app.pendingOpenPath.length)
+    if (app.pendingOpenHelpers)
+    {
+        auto sidebar = app.window.mainWidget.childById("sidebar");
+        if (sidebar) sidebar.visibility = Visibility.Visible;
+        auto contentStack = app.window.mainWidget.childById!FrameLayout("contentStack");
+        if (contentStack) contentStack.showChild("pageHelpers");
+        app.mountHelpersPanel();
+        if (app.helpersPanel !is null && app.pendingHelperId.length > 0)
+            app.helpersPanel.focusHelper(app.pendingHelperId);
+    }
+    else if (app.pendingOpenPath.length)
     {
         app.selectedRepoPath = app.pendingOpenPath;
         // Ensure list is populated then try to highlight
