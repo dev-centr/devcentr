@@ -1,6 +1,7 @@
 module modules.helpers.registry;
 
 import modules.helpers.model;
+import modules.helpers.probes : applyPersistedVerification, currentOsBuildSignature, loadAttestations;
 import modules.helpers.scm_adapter : WatchedServiceSpec, probeWindowsService;
 import modules.system_overview.windows_path_setup : probeWindowsPathSetup;
 import std.algorithm : canFind;
@@ -12,12 +13,12 @@ import std.path : buildPath;
 import std.process : Config, environment, execute;
 import std.string : strip, toLower;
 
-/// Collect live health snapshots for all known system Helpers with 3-axis typology tags:
-///   - Hierarchical `layers` (`system/os`, `system/desktop`, `system/shell`, `workspace/git`, `workspace/rules`, `workspace/install`, `network/local-http`)
-///   - Composable `runtimes` (`daemon`, `hook`, `watcher`, `static`)
-///   - Composable `roles` (`fix`, `guard`, `sync`, `coordinator`, `diagnostics`)
+/// Collect live operational status for all known system Helpers (separate from OS System Conditions).
 HelperEntry[] collectAllHelpers()
 {
+    auto attestations = loadAttestations();
+    string osBuild = currentOsBuildSignature();
+
     HelperEntry[] items;
     items ~= probeExplorerPathFixHelper();
     items ~= probeEncodingGuardHelper();
@@ -25,11 +26,81 @@ HelperEntry[] collectAllHelpers()
     items ~= probeRulesDaemonHelper();
     items ~= probeInstallCoordinatorHelper();
     items ~= probePerfalyzerHelper();
+
+    foreach (ref item; items)
+        applyPersistedVerification(item, attestations, osBuild);
+
     sortHelpersByUrgency(items);
     return items;
 }
 
+/// Collect independent System Conditions / Flaws (decoupled from whether a fix Helper is installed or compatible).
+SystemCondition[] collectSystemConditions()
+{
+    SystemCondition[] conds;
+    version (Windows)
+    {
+        auto st = probeWindowsPathSetup();
+        SystemCondition c;
+        c.id = "windows-path-cliff";
+        c.title = "Windows Explorer 4,094-Char PATH Cliff";
+        c.remediationHelperIds = ["explorer-path-fix"];
+        c.fallbackAction = "Migrate CLI tools to OpenShellOrg CLI Shims (~/.local/bin) via `ibex shim` or prune stale PATH entries.";
+        c.docsUrl = "https://docs.devcentr.org/general-knowledge/reference/windows-path-truncation/";
+
+        if ((st.combinedLength > 4094 || st.droppedUserEntries > 0) && !st.hookActive)
+        {
+            c.severity = ConditionSeverity.critical;
+            c.badge = "CRITICAL";
+            c.summary = format("Windows Explorer is dropping User PATH (%d / 4,094 chars; %d User entries lost).",
+                st.combinedLength, st.droppedUserEntries);
+            c.detail = "Windows shell32!BuildEnvironmentPath silently skips User PATH once Machine + User PATH hits 4,095 characters. Install Explorer PATH Fix (if compatible) or reclaim headroom with CLI Shims.";
+        }
+        else if (st.combinedLength > 4094 && st.hookActive)
+        {
+            c.severity = ConditionSeverity.mitigated;
+            c.badge = "MITIGATED";
+            c.summary = format("Combined Registry PATH (%d chars) exceeds 4,094 — actively mitigated by Explorer PATH Fix.",
+                st.combinedLength);
+            c.detail = "Explorer's process PATH is protected up to 32,767 characters. Legacy tools (setx, sysdm.cpl) still truncate lower; keep adopting CLI Shims long-term.";
+        }
+        else if (st.combinedLength >= 3500 && !st.hookActive)
+        {
+            c.severity = ConditionSeverity.warning;
+            c.badge = "WARNING";
+            c.summary = format("Combined Registry PATH (%d / 4,094 chars) has only %d chars left before silent User PATH drop.",
+                st.combinedLength, 4094 - st.combinedLength);
+            c.detail = "This is a Windows OS defect independent of Helper health. Enable Explorer PATH Fix proactively or migrate long WinGet/tool folders to CLI Shims.";
+        }
+        else
+        {
+            c.severity = ConditionSeverity.advisory;
+            c.badge = "ADVISORY";
+            c.summary = format("Combined Registry PATH is healthy (%d / 4,094 chars); Windows still carries the latent 4,094-char cliff.",
+                st.combinedLength);
+            c.detail = "No immediate action required. Explorer PATH Fix is available proactively if your PATH grows near 3,500+ chars.";
+        }
+        conds ~= c;
+    }
+    sortConditionsBySeverity(conds);
+    return conds;
+}
+
+/// Resolve the `explorer-path-fix` binary (PATH or local dev-centr/pathman clone).
+string resolveExplorerPathFixExe()
+{
+    if (isCliAvailable("explorer-path-fix"))
+        return "explorer-path-fix";
+    string codeRoot = environment.get("CODE_ROOT", `Z:\code`);
+    string localBin = buildPath(codeRoot, "github.com", "dev-centr", "pathman", "explorer-fix", "bin", "explorer-path-fix.exe");
+    if (exists(localBin))
+        return localBin;
+    return "";
+}
+
 /// Probe 1: Windows Explorer PATH Fix (`system/os` + `system/shell` | `hook`, `watcher` | `fix`).
+/// Reports ONLY the Helper's own operational, compatibility, and verification health —
+/// the underlying PATH threshold condition is reported separately by `collectSystemConditions()`.
 private HelperEntry probeExplorerPathFixHelper()
 {
     HelperEntry h;
@@ -43,6 +114,15 @@ private HelperEntry probeExplorerPathFixHelper()
     h.shortDescription = "Keeps Windows Explorer from silently dropping your User PATH past 4,094 characters by wrapping RegenerateUserEnvironment (separate package from dev-centr/pathman).";
     h.playtimePlaybook = `dev-centr/pathman/playbooks/install-explorer-path-fix.cmk`;
     h.docsUrl = "https://docs.devcentr.org/general-knowledge/reference/windows-path-truncation/";
+    h.issueRepoUrl = "https://github.com/dev-centr/pathman";
+    h.verificationKind = VerificationKind.automatedBehavioral;
+
+    string exe = resolveExplorerPathFixExe();
+    if (exe.length > 0)
+    {
+        h.compatCommand = [exe, "compat", "--json"];
+        h.verifyCommand = [exe, "verify", "--json"];
+    }
 
     version (Windows)
     {
@@ -50,62 +130,60 @@ private HelperEntry probeExplorerPathFixHelper()
         h.installed = st.cliInstalled || st.logonTaskInstalled;
         h.enabled = st.hookActive;
         bool isIncompatible = (st.compatVerdict == "incompatible");
-        h.supportsToggle = st.cliInstalled && !isIncompatible;
+        bool isUntestedBuild = (st.compatVerdict == "untested_build");
+        // Allow trying on `untested_build` (newer Windows versions) so users can test & report via Case Reviewer!
+        h.supportsToggle = (st.cliInstalled || exe.length > 0) && !isIncompatible;
 
-        h.auditDetails ~= format("Registry PATH: Machine %d + User %d = %d chars (cliff: 4,094)",
-            st.machineLength, st.userLength, st.combinedLength);
-        h.auditDetails ~= format("Dropped User entries in current process: %d", st.droppedUserEntries);
         h.auditDetails ~= format("Standalone CLI installed: %s | Logon task: %s | Active Explorer hook: %s",
-            st.cliInstalled ? "yes" : "no",
+            (st.cliInstalled || exe.length > 0) ? "yes" : "no",
             st.logonTaskInstalled ? "yes" : "no",
             st.hookActive ? "yes" : "no");
         if (st.compatVerdict != "unknown")
         {
-            h.auditDetails ~= format("Compatibility [%s]: %s", st.compatVerdict, st.compatSummary);
+            h.auditDetails ~= format("Structural Compat [%s]: %s", st.compatVerdict, st.compatSummary);
         }
-
-        bool hasCritical = false;
-        bool hasWarn = false;
-        foreach (w; st.warnings)
-        {
-            h.auditDetails ~= format("[%s] %s — %s", w.severity, w.title, w.action);
-            if (w.severity == "critical") hasCritical = true;
-            else if (w.severity == "warning") hasWarn = true;
-        }
+        h.auditDetails ~= format("Live PATH context: Machine %d + User %d = %d chars (dropped=%d)",
+            st.machineLength, st.userLength, st.combinedLength, st.droppedUserEntries);
 
         if (isIncompatible)
         {
             h.health = HelperHealth.alert;
             h.statusBadge = "INCOMPATIBLE";
-            h.problemSummary = st.compatSummary.length ? st.compatSummary : "Explorer hook is incompatible with this Windows build or architecture.";
+            h.verificationState = VerificationState.failed;
+            h.verificationSummary = st.compatSummary.length ? st.compatSummary : "Structural compatibility check failed on this OS build/arch.";
+            h.problemSummary = h.verificationSummary;
         }
-        else if (hasCritical)
+        else if (isUntestedBuild)
         {
-            h.health = HelperHealth.damaged;
-            h.statusBadge = "DAMAGED";
-            h.problemSummary = st.warnings.length ? st.warnings[0].title : "User PATH is being silently dropped by Windows Explorer.";
-        }
-        else if (hasWarn)
-        {
-            h.health = HelperHealth.alert;
-            h.statusBadge = "ALERT";
-            h.problemSummary = st.warnings.length ? st.warnings[0].title : "PATH is approaching Windows' 4,094-char truncation cliff.";
-        }
-        else if (st.hookActive)
-        {
-            h.health = HelperHealth.healthy;
-            h.statusBadge = "RUNNING";
-        }
-        else if (h.installed)
-        {
-            h.health = HelperHealth.inactive;
-            h.statusBadge = "STOPPED";
-            h.problemSummary = "Installed, but hook is not active in the current Explorer session.";
+            h.verificationState = VerificationState.structuralOnly;
+            h.verificationSummary = "Untested newer Windows build — structural hooks matched; you can test & report via Case Reviewer.";
+            h.health = st.hookActive ? HelperHealth.healthy : (h.installed ? HelperHealth.inactive : HelperHealth.available);
+            h.statusBadge = st.hookActive ? "RUNNING (UNTESTED)" : "UNTESTED OS";
         }
         else
         {
-            h.health = HelperHealth.available;
-            h.statusBadge = "AVAILABLE";
+            if (st.compatVerdict == "compatible")
+            {
+                h.verificationState = VerificationState.structuralOnly;
+                h.verificationSummary = "Structural compat passed (" ~ currentOsBuildSignature() ~ ") — run Verify for behavioral proof.";
+            }
+
+            if (st.hookActive)
+            {
+                h.health = HelperHealth.healthy;
+                h.statusBadge = "RUNNING";
+            }
+            else if (h.installed)
+            {
+                h.health = HelperHealth.inactive;
+                h.statusBadge = "STOPPED";
+                h.problemSummary = "Installed, but hook is not active in the current Explorer session.";
+            }
+            else
+            {
+                h.health = HelperHealth.available;
+                h.statusBadge = "AVAILABLE";
+            }
         }
     }
     else
@@ -130,6 +208,7 @@ private HelperEntry probeEncodingGuardHelper()
     );
     h.shortDescription = "Global git pre-commit guard that blocks double-encoded UTF-8 mojibake from Windows PowerShell 5.1 writes.";
     h.docsUrl = "https://docs.devcentr.org/";
+    h.issueRepoUrl = "https://github.com/dev-centr/devcentr";
 
     try
     {
@@ -182,6 +261,7 @@ private HelperEntry probeHiveWatchHelper()
     );
     h.shortDescription = "Monitors local git hive remotes on a daily schedule so repos stay fresh without slow fetch-all loops.";
     h.docsUrl = "https://github.com/dev-centr/hive-watch";
+    h.issueRepoUrl = "https://github.com/dev-centr/hive-watch";
 
     string codeRoot = environment.get("CODE_ROOT", `Z:\code`);
     string statusFile = buildPath(codeRoot, "hive-watch.status.json");
@@ -257,6 +337,7 @@ private HelperEntry probeRulesDaemonHelper()
     );
     h.shortDescription = "Composes and syncs shared agent rules and skill links across harnesses when canonical rule repos change.";
     h.docsUrl = "https://github.com/dev-centr/rules-manager";
+    h.issueRepoUrl = "https://github.com/dev-centr/rules-manager";
 
     bool running = isProcessRunning("rulesd");
     if (running)
@@ -329,6 +410,9 @@ private HelperEntry probePerfalyzerHelper()
     );
     h.shortDescription = "Analyzes screen recordings and Vanguard-safe Windows display telemetry to diagnose frame-time stutters and capture hook conflicts.";
     h.docsUrl = "https://github.com/Desktop-Tooling/perfalyzer";
+    h.issueRepoUrl = "https://github.com/Desktop-Tooling/perfalyzer";
+    h.verificationKind = VerificationKind.humanVisual;
+    h.visualCheckPrompt = "Capture a short test clip or live run and confirm frame-hitch flags align with visible stutters.";
 
     bool installed = isCliAvailable("perfalyzer") || exists(`Z:\code\github.com\Desktop-Tooling\perfalyzer\bin\perfalyzer.exe`);
     h.installed = installed;
@@ -347,7 +431,9 @@ string toggleHelperEnabled(const ref HelperEntry entry, bool enable)
     {
         try
         {
-            auto cmd = enable ? ["explorer-path-fix", "apply"] : ["explorer-path-fix", "remove-hook"];
+            string exe = resolveExplorerPathFixExe();
+            if (exe.length == 0) exe = "explorer-path-fix";
+            auto cmd = enable ? [exe, "apply"] : [exe, "remove-hook"];
             auto r = execute(cmd, null, Config.suppressConsole);
             return r.output.strip.length ? r.output.strip : (r.status == 0 ? "Updated." : "Command failed.");
         }

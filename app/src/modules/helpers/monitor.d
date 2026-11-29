@@ -1,6 +1,7 @@
 module modules.helpers.monitor;
 
 import modules.helpers.model;
+import modules.helpers.probes : currentOsBuildSignature;
 import modules.helpers.registry;
 import std.algorithm : canFind;
 import std.datetime.systime : Clock;
@@ -134,14 +135,90 @@ HelperNotification[] evaluateHelperTransitions(
     return newlyTriggered;
 }
 
-/// Serialize full live Helper snapshot to JSONValue (consumed by DevCentr UI & standalone CLIs).
-JSONValue helpersSnapshotToJson(const(HelperEntry)[] entries, string collectedAtIso, bool monitorRunning = true)
+/// Evaluate transitions on independent System Conditions (e.g. PATH cliff crossing into warning/critical).
+HelperNotification[] evaluateConditionTransitions(
+    ref MonitorMemory mem,
+    const(SystemCondition)[] conditions,
+    string devcentrExePath = "DevCentr.exe"
+) pure @safe
+{
+    HelperNotification[] newlyTriggered;
+    foreach (c; conditions)
+    {
+        string key = "condition:" ~ c.id;
+        PersistedHelperMemory prev;
+        if (key in mem.byId)
+            prev = mem.byId[key];
+
+        string targetHelper = c.remediationHelperIds.length ? c.remediationHelperIds[0] : "";
+        string deepLink = targetHelper.length
+            ? format(`"%s" --mode=helpers --helper=%s`, devcentrExePath, targetHelper)
+            : format(`"%s" --mode=helpers`, devcentrExePath);
+
+        if (c.severity == ConditionSeverity.critical || c.severity == ConditionSeverity.warning)
+        {
+            string sig = format("%s:%d:%s", key, cast(int) c.severity, c.badge);
+            if (prev.notifiedSignature != sig)
+            {
+                newlyTriggered ~= HelperNotification(
+                    targetHelper.length ? targetHelper : c.id,
+                    c.title ~ " (" ~ c.badge ~ ")",
+                    c.summary,
+                    c.severity == ConditionSeverity.critical ? "damaged" : "alert",
+                    sig,
+                    deepLink
+                );
+                prev.notifiedSignature = sig;
+            }
+        }
+        else if (c.severity == ConditionSeverity.ok || c.severity == ConditionSeverity.mitigated)
+        {
+            prev.notifiedSignature = "";
+        }
+
+        prev.helperId = key;
+        prev.lastHealth = cast(int) c.severity;
+        mem.byId[key] = prev;
+    }
+    return newlyTriggered;
+}
+
+/// Serialize full live System Conditions + Helper snapshot to JSONValue (consumed by DevCentr UI & standalone CLIs).
+JSONValue helpersSnapshotToJson(
+    const(HelperEntry)[] entries,
+    string collectedAtIso,
+    bool monitorRunning = true,
+    const(SystemCondition)[] conditions = null,
+    string osBuildSignature = ""
+)
 {
     JSONValue root = JSONValue.emptyObject;
-    root["schemaVersion"] = "1.0.0";
+    root["schemaVersion"] = "2.0.0";
     root["collectedAtIso"] = collectedAtIso;
+    root["osBuildSignature"] = osBuildSignature.length ? osBuildSignature : currentOsBuildSignature();
     root["monitorRunning"] = monitorRunning;
-    root["attentionCount"] = cast(long) countAttentionHelpers(entries);
+    root["attentionCount"] = cast(long) (countAttentionHelpers(entries) + countAttentionConditions(conditions));
+    root["helperAttentionCount"] = cast(long) countAttentionHelpers(entries);
+    root["conditionAttentionCount"] = cast(long) countAttentionConditions(conditions);
+
+    JSONValue[] condArr;
+    foreach (c; conditions)
+    {
+        JSONValue co = JSONValue.emptyObject;
+        co["id"] = c.id;
+        co["title"] = c.title;
+        co["severity"] = cast(int) c.severity;
+        co["badge"] = c.badge;
+        co["summary"] = c.summary;
+        co["detail"] = c.detail;
+        co["fallbackAction"] = c.fallbackAction;
+        co["docsUrl"] = c.docsUrl;
+        JSONValue[] rems;
+        foreach (r; c.remediationHelperIds) rems ~= JSONValue(r);
+        co["remediationHelperIds"] = JSONValue(rems);
+        condArr ~= co;
+    }
+    root["conditions"] = JSONValue(condArr);
 
     JSONValue[] arr;
     foreach (e; entries)
@@ -158,6 +235,11 @@ JSONValue helpersSnapshotToJson(const(HelperEntry)[] entries, string collectedAt
         o["supportsToggle"] = e.supportsToggle;
         o["playtimePlaybook"] = e.playtimePlaybook;
         o["docsUrl"] = e.docsUrl;
+        o["issueRepoUrl"] = e.issueRepoUrl;
+        o["verificationKind"] = cast(string) e.verificationKind;
+        o["verificationState"] = cast(string) e.verificationState;
+        o["verificationSummary"] = e.verificationSummary;
+        o["attestedOsBuild"] = e.attestedOsBuild;
 
         JSONValue[] layers;
         foreach (l; e.taxonomy.layers) layers ~= JSONValue(l);
@@ -181,12 +263,17 @@ JSONValue helpersSnapshotToJson(const(HelperEntry)[] entries, string collectedAt
 }
 
 /// Atomically write live-status.json so UIs never read partial JSON.
-void writeLiveStatusSnapshot(const(HelperEntry)[] entries, bool monitorRunning = true, string pathOverride = "")
+void writeLiveStatusSnapshot(
+    const(HelperEntry)[] entries,
+    bool monitorRunning = true,
+    string pathOverride = "",
+    const(SystemCondition)[] conditions = null
+)
 {
     string path = pathOverride.length ? pathOverride : liveStatusFilePath();
     mkdirRecurse(dirName(path));
     string tmp = path ~ ".tmp";
-    auto j = helpersSnapshotToJson(entries, Clock.currTime().toISOExtString(), monitorRunning);
+    auto j = helpersSnapshotToJson(entries, Clock.currTime().toISOExtString(), monitorRunning, conditions, currentOsBuildSignature());
     write(tmp, j.toPrettyString());
     rename(tmp, path);
 }
@@ -361,11 +448,13 @@ bool emitNativeToastNotification(const ref HelperNotification n)
 /// evaluate transitions, and deliver or fullscreen-defer notifications.
 HelperNotification[] runMonitorSweep(bool deliverToasts, string devcentrExePath = "DevCentr.exe")
 {
+    auto conditions = collectSystemConditions();
     auto entries = collectAllHelpers();
-    writeLiveStatusSnapshot(entries, true);
+    writeLiveStatusSnapshot(entries, true, "", conditions);
 
     auto mem = loadMonitorMemory();
-    auto triggered = evaluateHelperTransitions(mem, entries, devcentrExePath);
+    auto triggered = evaluateConditionTransitions(mem, conditions, devcentrExePath);
+    triggered ~= evaluateHelperTransitions(mem, entries, devcentrExePath);
 
     // Enqueue newly triggered notifications
     foreach (t; triggered)

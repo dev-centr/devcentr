@@ -40,10 +40,12 @@
             "name": "helpersd",
             "targetType": "executable",
             "targetName": "helpersd",
+            "mainSourceFile": "src/helpersd_main.d",
             "sourcePaths": [],
             "sourceFiles": [
                 "src/helpersd_main.d",
                 "src/modules/helpers/model.d",
+                "src/modules/helpers/probes.d",
                 "src/modules/helpers/registry.d",
                 "src/modules/helpers/scm_adapter.d",
                 "src/modules/helpers/monitor.d",
