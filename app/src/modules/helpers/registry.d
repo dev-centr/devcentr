@@ -1,7 +1,7 @@
 module modules.helpers.registry;
 
 import modules.helpers.model;
-import modules.system_overview.windows_path_setup : probeWindowsPathSetup, WindowsPathSetupStepState;
+import modules.system_overview.windows_path_setup : probeWindowsPathSetup;
 import std.algorithm : canFind;
 import std.datetime.systime : Clock, SysTime;
 import std.file : exists, readText;
@@ -11,8 +11,10 @@ import std.path : buildPath;
 import std.process : Config, environment, execute;
 import std.string : strip, toLower;
 
-/// Collect live health snapshots for all known system Helpers (daemons, OS hooks, watchers, guards).
-/// Continuous problem recognition lives in the helper daemons/probes themselves — PlayTime only owns install/retry.
+/// Collect live health snapshots for all known system Helpers with 3-axis typology tags:
+///   - Hierarchical `layers` (`system/os`, `system/desktop`, `system/shell`, `workspace/git`, `workspace/rules`, `workspace/install`, `network/local-http`)
+///   - Composable `runtimes` (`daemon`, `hook`, `watcher`, `static`)
+///   - Composable `roles` (`fix`, `guard`, `sync`, `coordinator`, `diagnostics`)
 HelperEntry[] collectAllHelpers()
 {
     HelperEntry[] items;
@@ -26,15 +28,19 @@ HelperEntry[] collectAllHelpers()
     return items;
 }
 
-/// Probe 1: Windows Explorer PATH Fix (OS Hook — bypasses shell32 4,094-char User PATH drop).
+/// Probe 1: Windows Explorer PATH Fix (`system/os` + `system/shell` | `hook`, `watcher` | `fix`).
 private HelperEntry probeExplorerPathFixHelper()
 {
     HelperEntry h;
     h.id = "explorer-path-fix";
     h.title = "Explorer PATH Fix";
-    h.kind = HelperKind.osHook;
-    h.shortDescription = "Keeps Windows Explorer from silently dropping your User PATH past 4,094 characters by wrapping RegenerateUserEnvironment.";
-    h.playtimePlaybook = `Desktop-Tooling/explorer-path-fix/playbooks/install-explorer-path-fix.cmk`;
+    h.taxonomy = HelperTaxonomy(
+        ["system/os", "system/shell"],
+        [HelperRuntime.hook, HelperRuntime.watcher],
+        [HelperRole.fix, HelperRole.diagnostics]
+    );
+    h.shortDescription = "Keeps Windows Explorer from silently dropping your User PATH past 4,094 characters by wrapping RegenerateUserEnvironment (separate package from dev-centr/pathman).";
+    h.playtimePlaybook = `dev-centr/pathman/playbooks/install-explorer-path-fix.cmk`;
     h.docsUrl = "https://docs.devcentr.org/general-knowledge/reference/windows-path-truncation/";
 
     version (Windows)
@@ -99,13 +105,17 @@ private HelperEntry probeExplorerPathFixHelper()
     return h;
 }
 
-/// Probe 2: UTF-8 Encoding Guard (Git hook guard preventing PowerShell 5.1 mojibake).
+/// Probe 2: UTF-8 Encoding Guard (`workspace/git` | `hook` | `guard`).
 private HelperEntry probeEncodingGuardHelper()
 {
     HelperEntry h;
     h.id = "encoding-guard";
     h.title = "UTF-8 Encoding Guard";
-    h.kind = HelperKind.guard;
+    h.taxonomy = HelperTaxonomy(
+        ["workspace/git"],
+        [HelperRuntime.hook],
+        [HelperRole.guard]
+    );
     h.shortDescription = "Global git pre-commit guard that blocks double-encoded UTF-8 mojibake from Windows PowerShell 5.1 writes.";
     h.docsUrl = "https://docs.devcentr.org/";
 
@@ -147,13 +157,17 @@ private HelperEntry probeEncodingGuardHelper()
     return h;
 }
 
-/// Probe 3: Hive Watch (scheduled remote-sync status watcher for Z:\code).
+/// Probe 3: Hive Watch (`workspace/git` | `watcher` | `sync`).
 private HelperEntry probeHiveWatchHelper()
 {
     HelperEntry h;
     h.id = "hive-watch";
     h.title = "Hive Watch";
-    h.kind = HelperKind.watcher;
+    h.taxonomy = HelperTaxonomy(
+        ["workspace/git"],
+        [HelperRuntime.watcher],
+        [HelperRole.sync]
+    );
     h.shortDescription = "Monitors local git hive remotes on a daily schedule so repos stay fresh without slow fetch-all loops.";
     h.docsUrl = "https://github.com/dev-centr/hive-watch";
 
@@ -218,13 +232,17 @@ private HelperEntry probeHiveWatchHelper()
     return h;
 }
 
-/// Probe 4: Rules Manager daemon (`rulesd`).
+/// Probe 4: Rules Manager daemon (`workspace/rules` | `daemon` | `sync`).
 private HelperEntry probeRulesDaemonHelper()
 {
     HelperEntry h;
     h.id = "rulesd";
     h.title = "Rules Manager (rulesd)";
-    h.kind = HelperKind.daemon;
+    h.taxonomy = HelperTaxonomy(
+        ["workspace/rules"],
+        [HelperRuntime.daemon],
+        [HelperRole.sync]
+    );
     h.shortDescription = "Composes and syncs shared agent rules and skill links across harnesses when canonical rule repos change.";
     h.docsUrl = "https://github.com/dev-centr/rules-manager";
 
@@ -248,14 +266,18 @@ private HelperEntry probeRulesDaemonHelper()
     return h;
 }
 
-/// Probe 5: Install Coordinator daemon (serialized MSI queue on 127.0.0.1:17420).
+/// Probe 5: Install Coordinator (`workspace/install`, `network/local-http` | `daemon` | `coordinator`).
 private HelperEntry probeInstallCoordinatorHelper()
 {
     HelperEntry h;
     h.id = "install-coordinator";
     h.title = "Install Coordinator";
-    h.kind = HelperKind.daemon;
-    h.shortDescription = "Serializes Windows MSI installations in a background queue so parallel tool installs never collide on error 1618.";
+    h.taxonomy = HelperTaxonomy(
+        ["workspace/install", "network/local-http"],
+        [HelperRuntime.daemon],
+        [HelperRole.coordinator]
+    );
+    h.shortDescription = "Serializes Windows MSI installations in a background queue (with local UI on 127.0.0.1:17420) so parallel installs never collide on error 1618.";
     h.docsUrl = "https://github.com/dev-centr/install-coordinator";
 
     bool running = isProcessRunning("install-coordinator");
@@ -278,13 +300,17 @@ private HelperEntry probeInstallCoordinatorHelper()
     return h;
 }
 
-/// Probe 6: Perfalyzer (frame-timing & display pipeline diagnostic suite).
+/// Probe 6: Perfalyzer (`system/desktop` | `watcher` | `diagnostics`).
 private HelperEntry probePerfalyzerHelper()
 {
     HelperEntry h;
     h.id = "perfalyzer";
     h.title = "Perfalyzer Frame Watch";
-    h.kind = HelperKind.watcher;
+    h.taxonomy = HelperTaxonomy(
+        ["system/desktop"],
+        [HelperRuntime.watcher],
+        [HelperRole.diagnostics]
+    );
     h.shortDescription = "Analyzes screen recordings and Vanguard-safe Windows display telemetry to diagnose frame-time stutters and capture hook conflicts.";
     h.docsUrl = "https://github.com/Desktop-Tooling/perfalyzer";
 

@@ -232,7 +232,7 @@ WindowsPathSetupStatus runOrRetryWindowsPathSetup(bool machineElevated = false, 
             if (!st.cliInstalled)
             {
                 auto wg = execute([
-                    "winget", "install", "--id", "Desktop-Tooling.ExplorerPathFix",
+                    "winget", "install", "--id", "DevCentr.ExplorerPathFix",
                     "--exact", "--accept-package-agreements", "--accept-source-agreements"
                 ], null, Config.suppressConsole);
                 if (wg.status != 0)
@@ -301,7 +301,7 @@ WindowsPathWarning[] evaluateFallbackWarnings(size_t machineLen, size_t userLen,
             "APPROACHING_4094", "warning",
             format("Combined PATH (%d / 4,094 chars) is approaching the Windows Explorer cliff", combinedLen),
             format("Only %d chars remain before User PATH vanishes for newly launched apps.", 4094 - combinedLen),
-            "Install `Desktop-Tooling.ExplorerPathFix` proactively or migrate CLIs to `~/.local/bin` shims."
+            "Install `DevCentr.ExplorerPathFix` proactively or migrate CLIs to `~/.local/bin` shims."
         );
     }
     if (combinedLen > 2047 || userLen > 2047)

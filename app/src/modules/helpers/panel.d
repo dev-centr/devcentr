@@ -4,14 +4,14 @@ import dlangui;
 import modules.helpers.model;
 import modules.helpers.registry;
 import modules.infra.ui : openUrlInBrowser;
-import std.algorithm : canFind;
+import std.array : join;
 import std.conv : to;
 import std.format : format;
-import std.string : strip, toLower;
+import std.string : strip;
 
 /// Full-page Helpers Status & Audit Board.
-/// Inspired by Windhawk's clean card grid: search bar, damaged/alerted helpers pinned to top,
-/// concise plain-English descriptions, Details audit dialog, PlayTime/Remove actions, and Enable toggle.
+/// Supports hierarchical Layer filtering (`system` -> `system/os`, `system/desktop`, `system/shell`)
+/// combined with composable Runtime (`daemon`, `hook`, `watcher`) and Role (`fix`, `guard`, `sync`, `diagnostics`) tags.
 class HelpersStatusPanel : VerticalLayout
 {
     private Window _window;
@@ -41,7 +41,7 @@ class HelpersStatusPanel : VerticalLayout
         titleCol.addChild(title);
 
         auto subtitle = new TextWidget(null,
-            "Background services, OS hooks, watchers, and guards. Damaged and alerted helpers are pinned to the top for auditing."d);
+            "Tagged by hierarchical Layer (system, workspace, network, app) + composable Runtime (daemon, hook, watcher) + Role (fix, guard, sync, diagnostics). Damaged helpers pin to the top."d);
         subtitle.fontSize(10).textColor(0x8B949E);
         titleCol.addChild(subtitle);
         header.addChild(titleCol);
@@ -58,19 +58,35 @@ class HelpersStatusPanel : VerticalLayout
         header.addChild(refreshBtn);
         addChild(header);
 
-        // Search bar (Windhawk-style filter)
+        // Search bar + Quick Tag Filter Chips (supports compound queries like `system hook` or `network daemon`)
         auto searchRow = new HorizontalLayout();
-        searchRow.layoutWidth(FILL_PARENT).margins(Rect(0, 0, 0, 12));
+        searchRow.layoutWidth(FILL_PARENT).margins(Rect(0, 0, 0, 6));
+        auto searchLabel = new TextWidget(null, "Filter:"d);
+        searchLabel.fontSize(10).textColor(0x8B949E).padding(Rect(0, 4, 8, 0));
+        searchRow.addChild(searchLabel);
         _searchBox = new EditLine("helpersSearchInput", ""d);
         _searchBox.layoutWidth(FILL_PARENT);
         _searchBox.contentChange = delegate(EditableContent content) {
             renderCards();
         };
-        auto searchLabel = new TextWidget(null, "Search helpers:"d);
-        searchLabel.fontSize(10).textColor(0x8B949E).padding(Rect(0, 4, 8, 0));
-        searchRow.addChild(searchLabel);
         searchRow.addChild(_searchBox);
         addChild(searchRow);
+
+        auto chipRow = new HorizontalLayout();
+        chipRow.layoutWidth(FILL_PARENT).margins(Rect(0, 0, 0, 10));
+        string[] quickFilters = ["All", "system", "workspace", "network", "daemon", "hook", "watcher", "fix", "guard"];
+        foreach (f; quickFilters)
+        {
+            string filterVal = (f == "All") ? "" : f;
+            auto chip = new Button(null, to!dstring(f));
+            chip.click = delegate(Widget w) {
+                _searchBox.text = to!dstring(filterVal);
+                renderCards();
+                return true;
+            };
+            chipRow.addChild(chip);
+        }
+        addChild(chipRow);
 
         // Scrollable card board
         _scroll = new ScrollWidget();
@@ -112,7 +128,7 @@ class HelpersStatusPanel : VerticalLayout
     private void renderCards()
     {
         _cardsContainer.removeAllChildren();
-        string q = _searchBox ? to!string(_searchBox.text).strip().toLower() : "";
+        string q = _searchBox ? to!string(_searchBox.text).strip() : "";
 
         HelperEntry[] attention;
         HelperEntry[] installed;
@@ -120,14 +136,8 @@ class HelpersStatusPanel : VerticalLayout
 
         foreach (e; _allEntries)
         {
-            if (q.length > 0)
-            {
-                bool hit = e.title.toLower.canFind(q)
-                    || e.shortDescription.toLower.canFind(q)
-                    || (cast(string) e.kind).toLower.canFind(q)
-                    || e.problemSummary.toLower.canFind(q);
-                if (!hit) continue;
-            }
+            if (!matchesHelperQuery(e, q))
+                continue;
             if (e.health == HelperHealth.damaged || e.health == HelperHealth.alert)
                 attention ~= e;
             else if (e.installed)
@@ -145,7 +155,7 @@ class HelpersStatusPanel : VerticalLayout
 
         if (attention.length == 0 && installed.length == 0 && available.length == 0)
         {
-            auto empty = new TextWidget(null, "No helpers match your search."d);
+            auto empty = new TextWidget(null, "No helpers match your filter. Try `system`, `workspace`, `daemon`, or `hook`."d);
             empty.fontSize(11).textColor(0x8B949E).padding(20);
             _cardsContainer.addChild(empty);
         }
@@ -157,7 +167,6 @@ class HelpersStatusPanel : VerticalLayout
         h.fontSize(13).fontWeight(700).textColor(headingColor).margins(Rect(4, 10, 4, 6));
         _cardsContainer.addChild(h);
 
-        // Two-column card rows (clean Windhawk-like grid)
         for (size_t i = 0; i < entries.length; i += 2)
         {
             auto row = new HorizontalLayout();
@@ -184,10 +193,10 @@ class HelpersStatusPanel : VerticalLayout
             : (entry.health == HelperHealth.healthy ? 0x34C38F : 0x8B949E));
 
         auto card = new VerticalLayout("helper_card_" ~ entry.id);
-        card.layoutWidth(FILL_PARENT).minHeight(148);
+        card.layoutWidth(FILL_PARENT).minHeight(164);
         card.padding(14).margins(Rect(4, 4, 4, 4)).backgroundColor(bgColor);
 
-        // Top line: Title + Kind + Status badge
+        // Top line: Title + Status badge
         auto top = new HorizontalLayout();
         top.layoutWidth(FILL_PARENT);
 
@@ -195,21 +204,31 @@ class HelpersStatusPanel : VerticalLayout
         title.fontSize(13).fontWeight(700).textColor(0xEEF1F5).layoutWidth(FILL_PARENT);
         top.addChild(title);
 
-        auto kind = new TextWidget(null, to!dstring(cast(string) entry.kind));
-        kind.fontSize(9).textColor(0x8B949E).padding(Rect(6, 2, 8, 0));
-        top.addChild(kind);
-
         auto badge = new TextWidget(null, to!dstring("[" ~ entry.statusBadge ~ "]"));
-        badge.fontSize(9).fontWeight(700).textColor(badgeColor).padding(Rect(0, 2, 0, 0));
+        badge.fontSize(9).fontWeight(700).textColor(badgeColor).padding(Rect(6, 2, 0, 0));
         top.addChild(badge);
         card.addChild(top);
 
+        // 3-Axis Taxonomy Strip: Layer(s) · Runtime(s) · Role(s)
+        string[] layerChips = entry.taxonomy.layers;
+        string[] runChips;
+        foreach (r; entry.taxonomy.runtimes) runChips ~= cast(string) r;
+        string[] roleChips;
+        foreach (rl; entry.taxonomy.roles) roleChips ~= cast(string) rl;
+
+        string tagLine = "Layer: " ~ layerChips.join(", ")
+            ~ "  |  Runtime: " ~ runChips.join(", ")
+            ~ "  |  Role: " ~ roleChips.join(", ");
+        auto tagsWidget = new TextWidget(null, to!dstring(tagLine));
+        tagsWidget.fontSize(9).textColor(0x7FA8D6).margins(Rect(0, 4, 0, 4));
+        card.addChild(tagsWidget);
+
         // Short plain-English description
         auto desc = new TextWidget(null, to!dstring(entry.shortDescription));
-        desc.fontSize(10).textColor(0xA6B0BE).margins(Rect(0, 6, 0, 6));
+        desc.fontSize(10).textColor(0xA6B0BE).margins(Rect(0, 2, 0, 6));
         card.addChild(desc);
 
-        // Inline problem summary when damaged/alerted (replaces VS Code's hidden Output dropdown)
+        // Inline problem summary when damaged/alerted
         if (entry.problemSummary.length > 0)
         {
             auto prob = new TextWidget(null, to!dstring("! " ~ entry.problemSummary));
@@ -287,7 +306,7 @@ class HelpersStatusPanel : VerticalLayout
     {
         if (_window is null) return;
         string bodyText = entry.shortDescription ~ "\n\n";
-        bodyText ~= "Kind: " ~ cast(string) entry.kind ~ "\n";
+        bodyText ~= "Tags: " ~ entry.taxonomy.allTagTokens().join(", ") ~ "\n";
         bodyText ~= "Status: " ~ entry.statusBadge ~ "\n";
         if (entry.problemSummary.length > 0)
             bodyText ~= "Alert: " ~ entry.problemSummary ~ "\n";
