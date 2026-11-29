@@ -2,6 +2,7 @@ module modules.system_overview.widgets;
 
 import dlangui;
 import modules.system_overview.tool_manager;
+import modules.system_overview.windows_path_setup;
 import std.conv : to;
 import std.array : join;
 
@@ -85,6 +86,73 @@ class ToolCategoryExpander : VerticalLayout {
     }
 }
 
+class WindowsPathHealthBanner : VerticalLayout {
+    TextWidget _statusText;
+    Button _actionBtn;
+
+    this() {
+        super("windows_path_health_banner");
+        layoutWidth(FILL_PARENT);
+        padding(12).margins(5).backgroundColor(0x1E242C);
+
+        auto headerRow = new HorizontalLayout();
+        headerRow.layoutWidth(FILL_PARENT);
+
+        auto title = new TextWidget(null, "Windows Explorer PATH Protection"d);
+        title.fontSize(13).fontWeight(700).textColor(0xEEF1F5);
+        headerRow.addChild(title);
+
+        _statusText = new TextWidget(null, ""d);
+        _statusText.fontSize(11).padding(Rect(12, 0, 0, 0));
+        headerRow.addChild(_statusText);
+
+        addChild(headerRow);
+
+        auto warnBox = new VerticalLayout("windows_path_warnings");
+        warnBox.layoutWidth(FILL_PARENT).padding(Rect(0, 6, 0, 6));
+        addChild(warnBox);
+
+        auto btnRow = new HorizontalLayout();
+        _actionBtn = new Button("btn_retry_path_fix", "Install / Retry Explorer PATH Fix"d);
+        _actionBtn.click = delegate(Widget w) {
+            runOrRetryWindowsPathSetup(false);
+            refreshView(warnBox);
+            return true;
+        };
+        btnRow.addChild(_actionBtn);
+
+        auto refreshBtn = new Button("btn_refresh_path_fix", "Rescan"d);
+        refreshBtn.click = delegate(Widget w) {
+            refreshView(warnBox);
+            return true;
+        };
+        btnRow.addChild(refreshBtn);
+        addChild(btnRow);
+
+        refreshView(warnBox);
+    }
+
+    private void refreshView(VerticalLayout warnBox) {
+        auto st = probeWindowsPathSetup();
+        _statusText.text = to!dstring(st.badgeLabel);
+        if (st.state == WindowsPathSetupStepState.active || st.state == WindowsPathSetupStepState.healthyNotNeeded)
+            _statusText.textColor(0x34C38F);
+        else if (st.state == WindowsPathSetupStepState.elevationDeferred || st.state == WindowsPathSetupStepState.installedInactive)
+            _statusText.textColor(0xE59A38);
+        else
+            _statusText.textColor(0xE85D5D);
+
+        warnBox.removeAllChildren();
+        foreach (w; st.warnings) {
+            auto line = new TextWidget(null, to!dstring("[" ~ w.severity ~ "] " ~ w.title ~ " — " ~ w.action));
+            line.fontSize(10);
+            line.textColor(w.severity == "critical" ? 0xE85D5D : (w.severity == "warning" ? 0xE59A38 : 0x9AA7B8));
+            warnBox.addChild(line);
+        }
+        _actionBtn.visibility = (st.state == WindowsPathSetupStepState.active) ? Visibility.Gone : Visibility.Visible;
+    }
+}
+
 class ToolStatusDashboard : ScrollWidget {
     this(ToolManager mgr, bool installedOnly) {
         super();
@@ -92,6 +160,10 @@ class ToolStatusDashboard : ScrollWidget {
 
         auto content = new VerticalLayout();
         content.layoutWidth(FILL_PARENT);
+
+        version (Windows) {
+            content.addChild(new WindowsPathHealthBanner());
+        }
 
         auto groups = mgr.getGroupedTools(installedOnly);
         foreach(group; groups) {
