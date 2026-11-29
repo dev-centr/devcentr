@@ -49,7 +49,8 @@ private HelperEntry probeExplorerPathFixHelper()
         auto st = probeWindowsPathSetup();
         h.installed = st.cliInstalled || st.logonTaskInstalled;
         h.enabled = st.hookActive;
-        h.supportsToggle = st.cliInstalled;
+        bool isIncompatible = (st.compatVerdict == "incompatible");
+        h.supportsToggle = st.cliInstalled && !isIncompatible;
 
         h.auditDetails ~= format("Registry PATH: Machine %d + User %d = %d chars (cliff: 4,094)",
             st.machineLength, st.userLength, st.combinedLength);
@@ -58,6 +59,10 @@ private HelperEntry probeExplorerPathFixHelper()
             st.cliInstalled ? "yes" : "no",
             st.logonTaskInstalled ? "yes" : "no",
             st.hookActive ? "yes" : "no");
+        if (st.compatVerdict != "unknown")
+        {
+            h.auditDetails ~= format("Compatibility [%s]: %s", st.compatVerdict, st.compatSummary);
+        }
 
         bool hasCritical = false;
         bool hasWarn = false;
@@ -68,7 +73,13 @@ private HelperEntry probeExplorerPathFixHelper()
             else if (w.severity == "warning") hasWarn = true;
         }
 
-        if (hasCritical)
+        if (isIncompatible)
+        {
+            h.health = HelperHealth.alert;
+            h.statusBadge = "INCOMPATIBLE";
+            h.problemSummary = st.compatSummary.length ? st.compatSummary : "Explorer hook is incompatible with this Windows build or architecture.";
+        }
+        else if (hasCritical)
         {
             h.health = HelperHealth.damaged;
             h.statusBadge = "DAMAGED";

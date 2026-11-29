@@ -42,6 +42,8 @@ struct WindowsPathSetupStatus
     bool cliInstalled = false;
     bool hookActive = false;
     bool logonTaskInstalled = false;
+    string compatVerdict = "unknown";   /// "compatible", "untested_build", "incompatible", "unknown"
+    string compatSummary;
     int retryCount = 0;
     string lastAttemptIso;
     string lastError;
@@ -147,6 +149,14 @@ WindowsPathSetupStatus probeWindowsPathSetup(string statePathOverride = "")
                 st.droppedUserEntries = cast(size_t) j["droppedUserEntries"].integer;
                 st.hookActive = j["hookActive"].type == JSONType.true_;
                 st.logonTaskInstalled = j["logonTaskInstalled"].type == JSONType.true_;
+                if ("compatibility" in j && j["compatibility"].type == JSONType.object)
+                {
+                    auto c = j["compatibility"];
+                    if ("verdict" in c && c["verdict"].type == JSONType.string)
+                        st.compatVerdict = c["verdict"].str;
+                    if ("summary" in c && c["summary"].type == JSONType.string)
+                        st.compatSummary = c["summary"].str;
+                }
 
                 if ("warnings" in j && j["warnings"].type == JSONType.array)
                 {
