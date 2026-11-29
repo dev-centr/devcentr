@@ -88,9 +88,8 @@ class ToolCategoryExpander : VerticalLayout {
 
 class WindowsPathHealthBanner : VerticalLayout {
     TextWidget _statusText;
-    Button _actionBtn;
 
-    this() {
+    this(void delegate() onOpenHelpers = null) {
         super("windows_path_health_banner");
         layoutWidth(FILL_PARENT);
         padding(12).margins(5).backgroundColor(0x1E242C);
@@ -98,7 +97,7 @@ class WindowsPathHealthBanner : VerticalLayout {
         auto headerRow = new HorizontalLayout();
         headerRow.layoutWidth(FILL_PARENT);
 
-        auto title = new TextWidget(null, "Windows Explorer PATH Protection"d);
+        auto title = new TextWidget(null, "Windows Explorer PATH Status"d);
         title.fontSize(13).fontWeight(700).textColor(0xEEF1F5);
         headerRow.addChild(title);
 
@@ -113,13 +112,14 @@ class WindowsPathHealthBanner : VerticalLayout {
         addChild(warnBox);
 
         auto btnRow = new HorizontalLayout();
-        _actionBtn = new Button("btn_retry_path_fix", "Install / Retry Explorer PATH Fix"d);
-        _actionBtn.click = delegate(Widget w) {
-            runOrRetryWindowsPathSetup(false);
-            refreshView(warnBox);
-            return true;
-        };
-        btnRow.addChild(_actionBtn);
+        if (onOpenHelpers !is null) {
+            auto openHelpersBtn = new Button("btn_open_helpers", "Audit in Helpers"d);
+            openHelpersBtn.click = delegate(Widget w) {
+                onOpenHelpers();
+                return true;
+            };
+            btnRow.addChild(openHelpersBtn);
+        }
 
         auto refreshBtn = new Button("btn_refresh_path_fix", "Rescan"d);
         refreshBtn.click = delegate(Widget w) {
@@ -149,12 +149,11 @@ class WindowsPathHealthBanner : VerticalLayout {
             line.textColor(w.severity == "critical" ? 0xE85D5D : (w.severity == "warning" ? 0xE59A38 : 0x9AA7B8));
             warnBox.addChild(line);
         }
-        _actionBtn.visibility = (st.state == WindowsPathSetupStepState.active) ? Visibility.Gone : Visibility.Visible;
     }
 }
 
 class ToolStatusDashboard : ScrollWidget {
-    this(ToolManager mgr, bool installedOnly) {
+    this(ToolManager mgr, bool installedOnly, void delegate() onOpenHelpers = null) {
         super();
         layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
 
@@ -162,7 +161,7 @@ class ToolStatusDashboard : ScrollWidget {
         content.layoutWidth(FILL_PARENT);
 
         version (Windows) {
-            content.addChild(new WindowsPathHealthBanner());
+            content.addChild(new WindowsPathHealthBanner(onOpenHelpers));
         }
 
         auto groups = mgr.getGroupedTools(installedOnly);

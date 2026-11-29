@@ -25,6 +25,7 @@ VerticalLayout {
             Button { id: navHome; text: "Home"; layoutWidth: fill }
             Button { id: navRules; text: "Rules"; layoutWidth: fill }
             Button { id: navExtensions; text: "Extensions"; layoutWidth: fill }
+            Button { id: navHelpers; text: "Helpers"; layoutWidth: fill }
             Button { id: navDashboard; text: "Tool Status"; layoutWidth: fill }
             Button { id: navTemplates; text: "Browse Projects"; layoutWidth: fill }
             Button { id: navProject; text: "Project Analysis"; layoutWidth: fill }
@@ -282,6 +283,11 @@ VerticalLayout {
             VerticalLayout {
                 id: pageExtensions; layoutWidth: fill; layoutHeight: fill
                 VerticalLayout { id: extensionsStoreHost; layoutWidth: fill; layoutHeight: fill }
+            }
+
+            VerticalLayout {
+                id: pageHelpers; layoutWidth: fill; layoutHeight: fill
+                VerticalLayout { id: helpersPageHost; layoutWidth: fill; layoutHeight: fill }
             }
         }
     }

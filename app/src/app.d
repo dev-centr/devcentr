@@ -37,6 +37,8 @@ import modules.control_plane.tasks_panel : TasksPanel;
 import modules.repo_tools.repo_terminal_widget : RepoTerminalWidget;
 import modules.services.ai_config_dialog : showAIConfigDialog;
 import modules.rules_editor.panel : RulesEditorPanel, ExtensionsStorePanel;
+import modules.helpers.panel : HelpersStatusPanel;
+import modules.helpers.tripwire : warnIfDamagedHelperBlocksAction;
 import modules.services.context7_submit_dialog : showContext7SubmitDialog;
 import modules.appearance.settings_dialog : showAppearanceSettingsDialog;
 import modules.content_create.ui : showCreateContentMenu;
@@ -83,6 +85,7 @@ class DevCenterApp {
     TasksPanel tasksPanel;
     RulesEditorPanel rulesEditorPanel;
     ExtensionsStorePanel extensionsStorePanel;
+    HelpersStatusPanel helpersPanel;
 
     StringListAdapter templateAdapter;
     StringListAdapter repoAdapter;
@@ -265,7 +268,7 @@ class DevCenterApp {
 
         auto showPage = delegate(int index, bool showSidebar) {
         logInfo("Switching to page index " ~ to!string(index));
-        string[] pageIds = ["pageHome", "pageTemplates", "pageProject", "pageDashboard", "pageWorkflowTemplates", "pageInfra", "pageInstall", "pageToolchainAdvisor", "pageWsl", "pageFlutter", "pageTasks", "pageRules", "pageExtensions"];
+        string[] pageIds = ["pageHome", "pageTemplates", "pageProject", "pageDashboard", "pageWorkflowTemplates", "pageInfra", "pageInstall", "pageToolchainAdvisor", "pageWsl", "pageFlutter", "pageTasks", "pageRules", "pageExtensions", "pageHelpers"];
         if (index >= 0 && index < pageIds.length) {
             contentStack.showChild(pageIds[index]);
         }
@@ -282,6 +285,10 @@ class DevCenterApp {
         if (index == 6) {
             auto installLabel = window.mainWidget.childById!TextWidget("installPathLabel");
             if (installLabel) installLabel.text = UIString.fromRaw("Repo: "d ~ to!dstring(getcwd()));
+            warnIfDamagedHelperBlocksAction(window, "installing tools or technologies", ["explorer-path-fix"], delegate() {
+                contentStack.showChild("pageHelpers");
+                mountHelpersPanel();
+            });
         }
         if (index == 3) {
             reloadCliToolsCatalog();
@@ -305,6 +312,9 @@ class DevCenterApp {
         if (index == 12) {
             mountExtensionsStore();
         }
+        if (index == 13) {
+            mountHelpersPanel();
+        }
     };
 
         auto bindClick = delegate(string id, bool delegate(Widget) handler) {
@@ -323,6 +333,7 @@ class DevCenterApp {
         bindClick("btnChoiceRules", delegate(Widget w) { showPage(11, true); return true; });
         bindClick("navRules", delegate(Widget w) { showPage(11, true); return true; });
         bindClick("navExtensions", delegate(Widget w) { showPage(12, true); return true; });
+        bindClick("navHelpers", delegate(Widget w) { showPage(13, true); return true; });
         bindClick("btnChoiceBrowse", delegate(Widget w) { showPage(1, true); return true; });
         bindClick("navTemplates", delegate(Widget w) { showPage(1, true); return true; });
         bindClick("btnChoiceTools", delegate(Widget w) { showPage(3, true); return true; });
@@ -769,7 +780,11 @@ class DevCenterApp {
         auto tabInstalled = window.mainWidget.childById!VerticalLayout("tabInstalled");
         if (tabInstalled) {
             tabInstalled.removeAllChildren();
-            tabInstalled.addChild(new ToolStatusDashboard(toolManager, true));
+            tabInstalled.addChild(new ToolStatusDashboard(toolManager, true, delegate() {
+                auto contentStack = window.mainWidget.childById!FrameLayout("contentStack");
+                if (contentStack) contentStack.showChild("pageHelpers");
+                mountHelpersPanel();
+            }));
         }
 
         auto tabAvailable = window.mainWidget.childById!VerticalLayout("tabAvailable");
@@ -837,6 +852,28 @@ class DevCenterApp {
         }
         else
             extensionsStorePanel.refresh();
+    }
+
+    void mountHelpersPanel()
+    {
+        auto host = window.mainWidget.childById!VerticalLayout("helpersPageHost");
+        if (!host)
+            return;
+        if (helpersPanel is null)
+        {
+            helpersPanel = new HelpersStatusPanel(window, delegate(size_t attentionCount) {
+                auto navBtn = window.mainWidget.childById!Button("navHelpers");
+                if (navBtn !is null)
+                {
+                    navBtn.text = attentionCount > 0
+                        ? to!dstring("Helpers (" ~ to!string(attentionCount) ~ ")")
+                        : "Helpers"d;
+                }
+            });
+            host.addChild(helpersPanel);
+        }
+        else
+            helpersPanel.refresh();
     }
 
     void mountTasksPanel()
