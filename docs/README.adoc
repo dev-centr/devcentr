@@ -2,11 +2,11 @@
 
 Docs site uses Antora Docs. Docs are stored in .adoc (AsciiDoc) format in the `modules` directory.
 
-To build the Antora site and for deployment (root vs. subfolder, CI, GitHub Pages), see the link:https://antora-supplemental.github.io/docs/[Antora Supplemental docs] (antora-deployment page).
+The published site is link:https://docs.devcentr.org[docs.devcentr.org], built by link:https://github.com/dev-centr/docs[dev-centr/docs]. This repository stores the component sources. It does not build or publish the site.
 
 == Structure
 
-This directory contains the Antora component descriptor. The playbook lives at repository root or in `docs/` (see the build instructions above).
+This directory contains the Antora component descriptor. The hub playbook in `dev-centr/docs` lists this repository as a content source.
 
 * `antora.yml` - Component descriptor (defines the component name, version, title, and navigation)
 * `docs/` - The documentation, broken up into different modules and pages.

@@ -1,0 +1,31 @@
+# Checksum pinned PlayTime diagram files. Does not build or publish an Antora site.
+# The docs hub (dev-centr/docs) is the only Antora site build.
+name: PlayTime diagrams
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/modules/specifications/images/**'
+      - 'scripts/sync-playtime-diagrams.ps1'
+      - '.github/workflows/playtime-diagrams.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/modules/specifications/images/**'
+      - 'scripts/sync-playtime-diagrams.ps1'
+      - '.github/workflows/playtime-diagrams.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify pinned PlayTime diagrams
+        shell: pwsh
+        run: ./scripts/sync-playtime-diagrams.ps1 -Mode Check

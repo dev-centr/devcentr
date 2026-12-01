@@ -2,6 +2,12 @@
 
 == 2026-12-01
 
+=== Docs hub builds the site
+
+* This repository no longer runs Antora in CI. `dev-centr/docs` builds and publishes the site. The aggregate playbooks and the root Antora packages that fed that job are gone.
+* PlayTime diagram checksums still run, without generating HTML.
+* Detail: xref:changelog-details/2026-12-01 - hub-builds-docs.adoc[Docs hub builds the site].
+
 === Renamed to DevCentr Vibrato, WinGet packaging, and v0.2.0 release
 
 * Renamed the desktop application and repository from `dev-centr/devcentr` to **DevCentr Vibrato** (`dev-centr/vibrato`, executable `Vibrato.exe`, install dir `%LOCALAPPDATA%\Programs\Vibrato`, Start Menu `DevCentr Vibrato`, deep-link `vibrato://helpers` with `devcentr://helpers` compatibility).
