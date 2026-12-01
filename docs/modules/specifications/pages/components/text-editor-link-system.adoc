@@ -4,6 +4,11 @@
 
 This document outlines the selection of a D GUI library for implementing the text editor as separate process design, and provides a roadmap for implementation.
 
+[NOTE]
+====
+Historical: DevCentr moved from dlangui to `dew`/`dui` (DUB registry) in late 2026. The dlangui notes below are kept as the original design record; new link-rendering work targets dew/dui.
+====
+
 == GUI Library Selection: dlangui
 
 === Why dlangui?

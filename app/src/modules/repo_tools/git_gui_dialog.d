@@ -1,125 +1,90 @@
 module modules.repo_tools.git_gui_dialog;
 
-import dlangui;
-import dlangui;
-import dlangui.dialogs.dialog : Dialog, DialogFlag;
-import dlangui.core.events : Action;
+import dui;
+import ui.kit;
+import ui.context;
+import ui.modal;
 import modules.repo_tools.git_viewers;
 import modules.repo_tools.registry;
 import modules.infra.ui : openUrlInBrowser;
 import std.conv : to;
-import std.process : spawnProcess;
+import std.process : spawnProcess, Config;
 import std.path : baseName;
 
-/// Show a dialog that lets the user pick from installed Git GUIs.
-/// After the user clicks a viewer, it is launched and registered with the
-/// RepoToolsRegistry for the given repo.
-void showGitGuiSelectorDialog(Window parentWindow, string repoRoot, RepoToolsRegistry repoTools)
+private final class GitGuiModal : Modal
 {
-    auto viewers = detectInstalledViewers();
+    string repoRoot;
+    RepoToolsRegistry repoTools;
+    GitViewer[] viewers;
+    bool loaded;
 
-    auto dlg = new Dialog(UIString.fromRaw("Open Git Viewer"d), parentWindow,
-        DialogFlag.Popup | DialogFlag.Resizable);
-    dlg.minWidth(420).minHeight(320);
-
-    auto content = new VerticalLayout();
-    content.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).padding(15);
-
-    // Header
-    auto header = new TextWidget(null, UIString.fromRaw("Choose a Git Viewer"d));
-    header.fontSize(14).fontWeight(700).margins(Rect(0, 0, 0, 10));
-    content.addChild(header);
-
-    auto repoLabel = new TextWidget(null, UIString.fromRaw("Repo: "d ~ to!dstring(baseName(repoRoot))));
-    repoLabel.fontSize(10).textColor(0xAAAAAA).margins(Rect(0, 0, 0, 15));
-    content.addChild(repoLabel);
-
-    // Grid of viewers — vertical list of buttons with icons
-    auto grid = new VerticalLayout();
-    grid.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-
-    foreach (viewer; viewers)
+    this(string repoRoot, RepoToolsRegistry repoTools)
     {
-        auto row = new HorizontalLayout();
-        row.layoutWidth(FILL_PARENT).padding(8).margins(Rect(0, 2, 0, 2)).backgroundColor(0x252525);
-
-        // Icon placeholder (use tool icon if available)
-        auto icon = new TextWidget(null, UIString.fromRaw("⚙"d));
-        icon.fontSize(16).minWidth(32).alignment(Align.Center);
-        row.addChild(icon);
-
-        auto label = new TextWidget(null, UIString.fromRaw(to!dstring(viewer.label)));
-        label.fontSize(12).layoutWidth(FILL_PARENT).padding(4);
-        row.addChild(label);
-
-        auto btn = new Button(null, UIString.fromRaw("Open"d));
-
-        // Capture viewer by value for the delegate
-        auto viewerId = viewer.id;
-        auto viewerLabel = viewer.label;
-        auto viewerKind = viewer.kind;
-        auto viewerExe = viewer.executable;
-
-        btn.click = delegate(Widget w) {
-            if (viewerKind == GitViewerType.builtin)
-            {
-                import modules.repo_tools.git_viewer_widget;
-                auto viewer = new GitViewerWindow(repoRoot);
-                viewer.show();
-            }
-            else
-            {
-                // Launch external viewer
-                try
-                {
-                    auto pid = spawnProcess([viewerExe, repoRoot]);
-                    import std.datetime : Clock;
-
-                    // Register with RepoToolsRegistry
-                    ToolInstance inst;
-                    inst.id = viewerId ~ "-" ~ to!string(pid.processID);
-                    inst.repoRoot = repoRoot;
-                    inst.kind = ToolKind.externalApp;
-                    inst.label = viewerLabel;
-                    inst.icon = viewerId;
-                    inst.pid = pid.processID;
-                    inst.executable = viewerExe;
-                    inst.startedAt = Clock.currTime;
-                    inst.lastSeenAliveAt = Clock.currTime;
-                    repoTools.registerOrUpdateInstance(inst);
-                }
-                catch (Exception e)
-                {
-                    parentWindow.showMessageBox(
-                        UIString.fromRaw("Error"d),
-                        UIString.fromRaw("Failed to launch "d ~ to!dstring(viewerLabel) ~ ": "d ~ to!dstring(e.msg)));
-                }
-            }
-            dlg.close(new Action(1));
-            return true;
-        };
-
-        row.addChild(btn);
-        grid.addChild(row);
+        super("Open Git Viewer");
+        this.repoRoot = repoRoot;
+        this.repoTools = repoTools;
+        GitViewer[] found;
+        runAsync("git-viewers", () { found = detectInstalledViewers(); }, (string err) {
+            viewers = found;
+            loaded = true;
+        });
     }
 
-    auto scroll = new ScrollWidget();
-    scroll.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-    scroll.contentWidget = grid;
-    content.addChild(scroll);
+    private void open(GitViewer viewer)
+    {
+        if (viewer.kind == GitViewerType.builtin)
+        {
+            import modules.repo_tools.git_viewer_widget : showGitViewer;
 
-    // Footer link to git-guis.adoc article
-    auto linkRow = new HorizontalLayout();
-    linkRow.layoutWidth(FILL_PARENT).margins(Rect(0, 10, 0, 0));
+            closeModal(this);
+            showGitViewer(repoRoot);
+            return;
+        }
+        try
+        {
+            auto pid = spawnProcess([viewer.executable, repoRoot], null, Config.suppressConsole | Config.detached);
+            import std.datetime : Clock;
 
-    auto linkBtn = new Button(null, UIString.fromRaw("Browse more Git GUIs →"d));
-    linkBtn.click = delegate(Widget w) {
-        openUrlInBrowser("https://docs.devcentr.org/general-knowledge/latest/reference/git-guis.html");
-        return true;
-    };
-    linkRow.addChild(linkBtn);
-    content.addChild(linkRow);
+            ToolInstance inst;
+            inst.id = viewer.id ~ "-" ~ to!string(pid.processID);
+            inst.repoRoot = repoRoot;
+            inst.kind = ToolKind.externalApp;
+            inst.label = viewer.label;
+            inst.icon = viewer.id;
+            inst.pid = pid.processID;
+            inst.executable = viewer.executable;
+            inst.startedAt = Clock.currTime;
+            inst.lastSeenAliveAt = Clock.currTime;
+            repoTools.registerOrUpdateInstance(inst);
+            closeModal(this);
+        }
+        catch (Exception e)
+            uiMessage("Error", "Failed to launch " ~ viewer.label ~ ": " ~ e.msg);
+    }
 
-    dlg.addChild(content);
-    dlg.show();
+    override Widget build() @trusted
+    {
+        Widget[] k = [Label("Choose a Git Viewer", LabelStyle.title3), Muted("Repo: " ~ baseName(repoRoot))];
+        if (!loaded)
+            k ~= Muted("Detecting installed Git GUIs…");
+        foreach (viewer; viewers)
+        {
+            auto v = viewer;
+            k ~= Card(HStack(Label("⚙", LabelStyle.title3).width(32), Label(v.label).flexGrow(1),
+                v.kind == GitViewerType.builtin ? Badge("built-in", BadgeVariant.accent) : Badge("external", BadgeVariant.secondary),
+                PrimaryBtn("Open", () @trusted { open(v); }))
+                .spacing(8).alignItems(AlignItems.Center).width(Length.percent(100)));
+        }
+        k ~= Row(LinkBtn("Browse more Git GUIs →", () @trusted {
+            openUrlInBrowser("https://docs.devcentr.org/general-knowledge/latest/reference/git-guis.html");
+        }));
+        return LongCol(k, 8);
+    }
+}
+
+/// Let the user pick from installed Git GUIs. The chosen external viewer is launched
+/// and registered with the RepoToolsRegistry for the given repo.
+void showGitGuiSelectorDialog(string repoRoot, RepoToolsRegistry repoTools)
+{
+    pushModal(new GitGuiModal(repoRoot, repoTools));
 }

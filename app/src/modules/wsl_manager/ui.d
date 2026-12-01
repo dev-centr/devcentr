@@ -1,258 +1,164 @@
 module modules.wsl_manager.ui;
 
-import dlangui;
+import dui;
+import ui.kit;
+import ui.context;
 import modules.wsl_manager.model;
 import modules.wsl_manager.guide_loader;
 import modules.infra.ui : openUrlInBrowser;
 import std.conv : to;
 
-private enum Style {
-    bg = 0x252525,
-    muted = 0xAAAAAA,
-    accent = 0x007AFF,
-    body = 0xCCCCCC,
-    warn = 0xCC8866,
-}
-
 /// WSL distro list + educational guide + links to official Settings / docs.
-class WslManagerPanel : VerticalLayout
+class WslManagerPanel
 {
     DistroGuide _guide;
     WslDistro[] _distros;
-    ListWidget _list;
-    StringListAdapter _adapter;
-    VerticalLayout _detail;
-    TextWidget _statusLabel;
-    void delegate(string title, string message) _notify;
+    size_t _selected;
+    string _status;
+    bool _loading;
 
-    this(DistroGuide guide, void delegate(string title, string message) notify = null)
+    this(DistroGuide guide)
     {
-        super("wslManagerPanel");
-        layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).padding(8);
         _guide = guide;
-        _notify = notify;
+    }
 
-        auto intro = new TextWidget(null, to!dstring(_guide.intro));
-        intro.fontSize(9).textColor(Style.muted).margins(Rect(0, 0, 0, 8));
-        addChild(intro);
+    /// Re-list distros (wsl.exe runs on a background thread, no console).
+    void refresh()
+    {
+        version (Windows)
+        {
+            if (_loading)
+                return;
+            _loading = true;
+            _status = "Listing distros…";
+            bool avail;
+            WslDistro[] list;
+            runAsync("wsl-list", () {
+                avail = wslAvailable();
+                if (avail)
+                    list = listInstalledDistros();
+            }, (string err) {
+                _loading = false;
+                _distros = list;
+                _selected = 0;
+                if (err.length)
+                    _status = "Could not list distros: " ~ err;
+                else if (!avail)
+                    _status = "wsl.exe not found. Install WSL from Microsoft docs or run: wsl --install";
+                else if (!list.length)
+                    _status = "No distros listed. Install one from the Store or: wsl --install -d Ubuntu-24.04";
+                else
+                {
+                    string defName;
+                    foreach (d; list)
+                        if (d.isDefault)
+                            defName = d.name;
+                    _status = "Found " ~ to!string(list.length) ~ " distro(s)."
+                        ~ (defName.length ? (" Default: " ~ defName) : " (no default marker parsed)")
+                        ~ "  |  WSL Settings = global VM config; this page = distro choice + education.";
+                }
+            });
+        }
+        else
+            _status = "WSL management is Windows-only.";
+    }
 
-        auto actions = new HorizontalLayout();
-        actions.layoutWidth(FILL_PARENT).margins(Rect(0, 0, 0, 8));
+    Widget build() @trusted
+    {
+        Widget[] kids;
+        if (_guide.intro.length)
+            kids ~= Muted(_guide.intro);
+        kids ~= Actions(Act("Refresh list", () @trusted { refresh(); }, ButtonVariant.secondary, _loading),
+            Act("Open WSL Settings", () @trusted { openSettings(); }),
+            Act("Distro comparison docs", () @trusted { openUrlInBrowser(_guide.docsComparisonUrl); }),
+            Act("Setup how-to", () @trusted { openUrlInBrowser(_guide.docsSetupUrl); }),
+            Act("Microsoft WSL docs", () @trusted { openUrlInBrowser(_guide.microsoftWslDocsUrl); }));
+        if (_status.length)
+            kids ~= Muted(_status);
 
-        auto btnRefresh = new Button(null, "Refresh list"d);
-        btnRefresh.click = delegate(Widget w) { refresh(); return true; };
-        actions.addChild(btnRefresh);
+        Widget[] rows = [Label("Installed distros", LabelStyle.headline)];
+        foreach (i, d; _distros)
+        {
+            const idx = i;
+            rows ~= TextRow((d.isDefault ? "★ " : "   ") ~ d.name ~ "  [" ~ d.state ~ "]  WSL" ~ d.version_,
+                _selected == i, () @trusted { _selected = idx; uiRebuild(); });
+        }
+        if (!_distros.length)
+            rows ~= Muted(_loading ? "Loading…" : "None");
+        rows ~= Row(Btn("Set as default", () @trusted { setDefault(); }));
+        auto left = Card(rows);
+        auto right = Card(detail(contentWidth() >= 860 ? contentWidth() - 400 : contentWidth() - 40));
+        if (contentWidth() >= 860)
+            kids ~= HStack(VStack(left).width(340).alignItems(AlignItems.Stretch),
+                VStack(right).flexGrow(1).alignItems(AlignItems.Stretch)).spacing(16)
+                .alignItems(AlignItems.Start).width(Length.percent(100));
+        else
+            kids ~= [left, right];
+        return Col(kids).spacing(10);
+    }
 
-        auto btnSettings = new Button(null, "Open WSL Settings"d);
-        btnSettings.click = delegate(Widget w) {
-            string via;
-            if (openWslSettings(via))
-            {
-                if (_notify !is null)
-                    _notify("WSL Settings", "Opened official WSL Settings (" ~ via ~ "). Use it for memory/CPU/networking (.wslconfig).");
-            }
-            else
-            {
-                openUrlInBrowser(_guide.wslSettingsDocsUrl.length > 0
-                    ? _guide.wslSettingsDocsUrl
+    private void openSettings()
+    {
+        string via;
+        if (openWslSettings(via))
+            uiMessage("WSL Settings", "Opened official WSL Settings (" ~ via ~ "). Use it for memory/CPU/networking (.wslconfig).");
+        else
+        {
+            openUrlInBrowser(_guide.wslSettingsDocsUrl.length > 0 ? _guide.wslSettingsDocsUrl
                     : "https://learn.microsoft.com/windows/wsl/wsl-config");
-                if (_notify !is null)
-                    _notify("WSL Settings", "Could not launch the Settings app on this PC. Opened Microsoft docs instead. Look for “WSL Settings” in the Start menu after updating WSL.");
-            }
-            return true;
-        };
-        actions.addChild(btnSettings);
+            uiMessage("WSL Settings", "Could not launch the Settings app on this PC. Opened Microsoft docs instead. Look for “WSL Settings” in the Start menu after updating WSL.");
+        }
+    }
 
-        auto btnCompare = new Button(null, "Distro comparison docs"d);
-        btnCompare.click = delegate(Widget w) {
-            openUrlInBrowser(_guide.docsComparisonUrl);
-            return true;
-        };
-        actions.addChild(btnCompare);
-
-        auto btnSetup = new Button(null, "Setup how-to"d);
-        btnSetup.click = delegate(Widget w) {
-            openUrlInBrowser(_guide.docsSetupUrl);
-            return true;
-        };
-        actions.addChild(btnSetup);
-
-        auto btnMs = new Button(null, "Microsoft WSL docs"d);
-        btnMs.click = delegate(Widget w) {
-            openUrlInBrowser(_guide.microsoftWslDocsUrl);
-            return true;
-        };
-        actions.addChild(btnMs);
-
-        addChild(actions);
-
-        _statusLabel = new TextWidget(null, ""d);
-        _statusLabel.fontSize(9).textColor(Style.muted).margins(Rect(0, 0, 0, 6));
-        addChild(_statusLabel);
-
-        auto split = new HorizontalLayout();
-        split.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-
-        auto left = new VerticalLayout();
-        left.layoutWidth(WRAP_CONTENT).minWidth(320).layoutHeight(FILL_PARENT).padding(8);
-        left.backgroundColor(Style.bg);
-
-        left.addChild(new TextWidget(null, "Installed distros"d).fontSize(11).fontWeight(700).textColor(Style.accent));
-
-        _adapter = new StringListAdapter();
-        _list = new ListWidget("wslDistroList");
-        _list.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).minHeight(200);
-        _list.adapter = _adapter;
-        _list.itemClick = delegate(Widget source, int itemIndex) {
-            showDetail(itemIndex);
-            return true;
-        };
-        left.addChild(_list);
-
-        auto btnDefault = new Button(null, "Set as default"d);
-        btnDefault.click = delegate(Widget w) {
-            int idx = _list.selectedItemIndex;
-            if (idx < 0 || idx >= cast(int)_distros.length)
-            {
-                notifyMsg("WSL", "Select a distro first.");
-                return true;
-            }
-            auto d = _distros[idx];
-            auto guide = findGuideForName(_guide, d.name);
-            if (guide.id == "managed")
-            {
-                notifyMsg("WSL", "Refusing to set an engine-managed distro (Docker/Podman) as default. Pick Ubuntu LTS or another real workstation distro.");
-                return true;
-            }
-            string err;
-            if (!setDefaultDistro(d.name, err))
-            {
-                notifyMsg("WSL", err.length ? err : "Failed to set default.");
-                return true;
-            }
-            notifyMsg("WSL", "Default distro set to " ~ d.name);
-            refresh();
-            return true;
-        };
-        left.addChild(btnDefault);
-
-        split.addChild(left);
-
-        auto rightScroll = new ScrollWidget();
-        rightScroll.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).minWidth(360);
-        _detail = new VerticalLayout();
-        _detail.layoutWidth(FILL_PARENT).padding(12);
-        rightScroll.contentWidget = _detail;
-        split.addChild(rightScroll);
-
-        addChild(split);
+    private void setDefault()
+    {
+        if (_selected >= _distros.length)
+        {
+            uiMessage("WSL", "Select a distro first.");
+            return;
+        }
+        auto d = _distros[_selected];
+        auto guide = findGuideForName(_guide, d.name);
+        if (guide.id == "managed")
+        {
+            uiMessage("WSL", "Refusing to set an engine-managed distro (Docker/Podman) as default. Pick Ubuntu LTS or another real workstation distro.");
+            return;
+        }
+        string err;
+        if (!setDefaultDistro(d.name, err))
+        {
+            uiMessage("WSL", err.length ? err : "Failed to set default.");
+            return;
+        }
+        uiMessage("WSL", "Default distro set to " ~ d.name);
         refresh();
     }
 
-    void refresh()
+    private Widget detail(float w)
     {
-        _adapter.clear();
-        _distros = [];
         version (Windows)
         {
-            if (!wslAvailable())
-            {
-                _statusLabel.text = "wsl.exe not found. Install WSL from Microsoft docs or run: wsl --install"d;
-                showPlaceholderDetail("WSL is not available on this machine.");
-                return;
-            }
-            _distros = listInstalledDistros();
-            if (_distros.length == 0)
-            {
-                _statusLabel.text = "No distros listed. Install one from the Store or: wsl --install -d Ubuntu-24.04"d;
-                showPlaceholderDetail("No installed distributions detected.");
-                return;
-            }
-            string defName = "";
-            foreach (d; _distros)
-                if (d.isDefault)
-                    defName = d.name;
-            _statusLabel.text = to!dstring(
-                "Found " ~ to!string(_distros.length) ~ " distro(s)."
-                    ~ (defName.length ? (" Default: " ~ defName) : " (no default marker parsed)")
-                    ~ "  |  WSL Settings = global VM config; this page = distro choice + education."
-            );
-            foreach (d; _distros)
-            {
-                string mark = d.isDefault ? "* " : "  ";
-                _adapter.add(to!dstring(mark ~ d.name ~ "  [" ~ d.state ~ "]  WSL" ~ d.version_));
-            }
-            _list.selectedItemIndex = 0;
-            showDetail(0);
         }
         else
-        {
-            _statusLabel.text = "WSL management is Windows-only."d;
-            showPlaceholderDetail("Open this page on Windows to list distros and launch WSL Settings.");
-        }
-    }
-
-    private void showPlaceholderDetail(string msg)
-    {
-        _detail.removeAllChildren();
-        _detail.addChild(new TextWidget(null, to!dstring(msg)).textColor(Style.muted).fontSize(9));
-    }
-
-    private void showDetail(int index)
-    {
-        _detail.removeAllChildren();
-        if (index < 0 || index >= cast(int)_distros.length)
-        {
-            showPlaceholderDetail("Select a distribution.");
-            return;
-        }
-        auto d = _distros[index];
+            return Muted("Open this page on Windows to list distros and launch WSL Settings.");
+        if (_selected >= _distros.length)
+            return Muted(_distros.length ? "Select a distribution." : "No installed distributions detected.");
+        auto d = _distros[_selected];
         auto g = findGuideForName(_guide, d.name);
-
-        auto title = new TextWidget(null, to!dstring(d.name));
-        title.fontSize(14).fontWeight(800).textColor(Style.accent);
-        _detail.addChild(title);
-
-        auto meta = new TextWidget(null, to!dstring(
-            "State: " ~ d.state ~ "    WSL version: " ~ d.version_
-                ~ (d.isDefault ? "    (default)" : "")
-        ));
-        meta.fontSize(8).textColor(0x88AA88).margins(Rect(0, 2, 0, 8));
-        _detail.addChild(meta);
-
-        auto role = new TextWidget(null, to!dstring(g.role));
-        role.fontSize(11).fontWeight(700).textColor(g.id == "managed" ? Style.warn : Style.body);
-        _detail.addChild(role);
-
-        auto guideTitle = new TextWidget(null, to!dstring(g.title));
-        guideTitle.fontSize(10).fontWeight(600).margins(Rect(0, 8, 0, 4));
-        _detail.addChild(guideTitle);
-
+        Widget[] k = [
+            Label(d.name, LabelStyle.title2),
+            Label("State: " ~ d.state ~ "    WSL version: " ~ d.version_ ~ (d.isDefault ? "    (default)" : ""), LabelStyle.tertiary),
+            Row(Label(g.role, LabelStyle.headline), g.id == "managed" ? Badge("Engine-managed", BadgeVariant.destructive)
+                : Badge(g.id.length ? g.id : "distro", BadgeVariant.secondary)),
+            Label(g.title, LabelStyle.body),
+        ];
         if (g.summary.length)
-        {
-            _detail.addChild(new TextWidget(null, "Overview"d).fontSize(9).fontWeight(700).textColor(Style.accent).margins(Rect(0, 6, 0, 2)));
-            _detail.addChild(new TextWidget(null, to!dstring(g.summary)).fontSize(9).textColor(Style.body).margins(Rect(0, 0, 0, 6)));
-        }
+            k ~= [Label("Overview", LabelStyle.headline), Para(g.summary, LabelStyle.body, w)];
         if (g.preferWhen.length)
-        {
-            _detail.addChild(new TextWidget(null, "Prefer when"d).fontSize(9).fontWeight(700).textColor(Style.accent).margins(Rect(0, 4, 0, 2)));
-            _detail.addChild(new TextWidget(null, to!dstring(g.preferWhen)).fontSize(9).textColor(Style.muted).margins(Rect(0, 0, 0, 6)));
-        }
+            k ~= [Label("Prefer when", LabelStyle.headline), Muted(g.preferWhen, w)];
         if (g.avoidWhen.length)
-        {
-            _detail.addChild(new TextWidget(null, "Avoid when"d).fontSize(9).fontWeight(700).textColor(Style.accent).margins(Rect(0, 4, 0, 2)));
-            _detail.addChild(new TextWidget(null, to!dstring(g.avoidWhen)).fontSize(9).textColor(Style.muted).margins(Rect(0, 0, 0, 6)));
-        }
-
-        auto tip = new TextWidget(null,
-            "Official WSL Settings configures the shared WSL2 VM (.wslconfig). It does not replace picking which distro is default—that is still wsl --set-default (or the button on the left)."d);
-        tip.fontSize(8).textColor(Style.muted).margins(Rect(0, 12, 0, 0));
-        _detail.addChild(tip);
-    }
-
-    private void notifyMsg(string title, string message)
-    {
-        if (_notify !is null)
-            _notify(title, message);
+            k ~= [Label("Avoid when", LabelStyle.headline), Muted(g.avoidWhen, w)];
+        k ~= Muted("Official WSL Settings configures the shared WSL2 VM (.wslconfig). It does not replace picking which distro is default—that is still wsl --set-default (or the button on the left).", w);
+        return LongCol(k, 6);
     }
 }

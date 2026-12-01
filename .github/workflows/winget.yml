@@ -1,0 +1,49 @@
+name: Winget
+
+# Manual / standalone fallback to submit an existing stable release tag to microsoft/winget-pkgs.
+# Automatic tag pushes are handled by the `publish-winget` job in release.yml.
+# Safe without WINGET_TOKEN: job no-ops with a warning.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Existing stable release tag (e.g. v0.2.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    name: Publish Winget Package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate tag and token
+        id: gate
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          TAG: ${{ inputs.release-tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WINGET_TOKEN:-}" ]; then
+            echo "::warning::WINGET_TOKEN not set — skipping winget"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$TAG" in
+            v*-*) echo "::notice::Skipping prerelease tag $TAG"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+            v*) ;;
+            *) echo "::warning::Unexpected tag $TAG"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Submit to microsoft/winget-pkgs
+        if: steps.gate.outputs.ok == 'true'
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: DevCentr.Vibrato
+          installers-regex: 'Vibrato-windows-x64-setup\.exe$'
+          release-tag: ${{ steps.gate.outputs.tag }}
+          token: ${{ secrets.WINGET_TOKEN }}

@@ -5,7 +5,7 @@ import std.array : array, appender;
 import std.conv : to;
 import std.file : exists;
 import std.path : buildPath;
-import std.process : execute, spawnProcess;
+import std.process : execute, spawnProcess, Config;
 import std.string : splitLines, toLower, strip;
 
 /// One installed WSL distribution from `wsl -l -v`.
@@ -79,7 +79,7 @@ WslDistro[] listInstalledDistros()
     WslDistro[] result;
     version (Windows)
     {
-        auto res = execute(["wsl", "-l", "-v"]);
+        auto res = execute(["wsl", "-l", "-v"], null, Config.suppressConsole);
         // wsl returns 0 even when listing; non-zero if WSL missing
         string text = decodeWslListOutput(res.output);
         foreach (line; text.splitLines)
@@ -119,7 +119,7 @@ bool setDefaultDistro(string name, out string errorMessage)
     errorMessage = "";
     version (Windows)
     {
-        auto res = execute(["wsl", "--set-default", name]);
+        auto res = execute(["wsl", "--set-default", name], null, Config.suppressConsole);
         if (res.status != 0)
         {
             errorMessage = decodeWslListOutput(res.output).strip;
@@ -140,7 +140,7 @@ bool wslAvailable()
 {
     version (Windows)
     {
-        auto res = execute(["where", "wsl"]);
+        auto res = execute(["where", "wsl"], null, Config.suppressConsole);
         return res.status == 0 && res.output.strip.length > 0;
     }
     else
@@ -161,19 +161,19 @@ bool openWslSettings(out string openedVia)
         {
             if (p.length > 0 && exists(p))
             {
-                spawnProcess([p]);
+                spawnProcess([p], null, Config.suppressConsole);
                 openedVia = p;
                 return true;
             }
         }
         // Start-menu app alias / shell execute by display name often works when exe path varies
-        auto start = execute(["cmd", "/c", "start", "", "wslsettings:"]);
+        auto start = execute(["cmd", "/c", "start", "", "wslsettings:"], null, Config.suppressConsole);
         if (start.status == 0)
         {
             openedVia = "wslsettings:";
             return true;
         }
-        auto start2 = execute(["cmd", "/c", "start", "", "WSL Settings"]);
+        auto start2 = execute(["cmd", "/c", "start", "", "WSL Settings"], null, Config.suppressConsole);
         if (start2.status == 0)
         {
             openedVia = "WSL Settings (Start)";
@@ -185,7 +185,7 @@ bool openWslSettings(out string openedVia)
 
 private string environmentGet(string key)
 {
-    import std.process : environment;
+    import std.process : environment, Config;
     try
         return environment.get(key, "");
     catch (Exception)

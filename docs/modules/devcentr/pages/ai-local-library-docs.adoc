@@ -1,6 +1,6 @@
 = AI Local Library Docs
 
-When AI agents work on DevCentr, they should not rely on stale model memory for D, Phobos, DlangUI, or SDL parsing details.
+When AI agents work on DevCentr, they should not rely on stale model memory for D, Phobos, dew/dui, or SDL parsing details.
 
 The preferred strategy is layered:
 
@@ -70,7 +70,7 @@ DevCentr should eventually automate or guide this setup instead of making each d
 == Current default library set
 
 * `dlang/phobos` - D standard library source and doc comments such as `std.logger`
-* `dlang-supplemental/dlangui` - UI framework used by DevCentr
+* `dlang-supplemental/dew` and `dlang-supplemental/dui` - UI framework used by DevCentr
 * `dlang-community/SDLang-D` - SDL parser used by DevCentr
 
 == Guidance for AI-assisted work

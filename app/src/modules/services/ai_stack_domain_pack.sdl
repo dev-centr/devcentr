@@ -124,8 +124,8 @@ domainPack {
 
     orthogonal {
         // Not spine roles — follow-ons after bins exist
-        attach "providers" via "ai-config:Providers"
-        attach "mcp" via "ai-config:MCP Setup"
-        attach "skills" via "ai-config:Skills"
+        attach "providers" via="ai-config:Providers"
+        attach "mcp" via="ai-config:MCP Setup"
+        attach "skills" via="ai-config:Skills"
     }
 }

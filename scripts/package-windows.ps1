@@ -1,13 +1,13 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-  Stage DevCentr Windows payload, then emit setup.exe, portable zip, optional MSI, and SHA256SUMS.
+  Stage DevCentr Vibrato Windows payload, then emit setup.exe, portable zip, optional MSI, and SHA256SUMS.
 #>
 param(
     [string]$Version = "",
     [string]$RepoRoot = "",
     [string]$ExePath = "",
-    [string]$FreetypePath = "",
+    [string]$HelpersdPath = "",
     [string]$LicensePath = "",
     [string]$NsiPath = "",
     [string]$MsiGenerator = "",
@@ -42,27 +42,27 @@ if (-not $Version) {
 }
 
 $root = Resolve-RepoRoot $RepoRoot
-if (-not $ExePath) { $ExePath = Join-Path $root "app\DevCentr.exe" }
-if (-not $FreetypePath) { $FreetypePath = Join-Path $root "packaging\windows\redist\libfreetype-6.dll" }
+if (-not $ExePath) { $ExePath = Join-Path $root "app\Vibrato.exe" }
+if (-not $HelpersdPath) { $HelpersdPath = Join-Path $root "app\helpersd.exe" }
 if (-not $LicensePath) { $LicensePath = Join-Path $root "LICENSE" }
-if (-not $NsiPath) { $NsiPath = Join-Path $root "packaging\windows\DevCentr.nsi" }
+if (-not $NsiPath) { $NsiPath = Join-Path $root "packaging\windows\Vibrato.nsi" }
 if (-not $DistDir) { $DistDir = Join-Path $root "dist" }
 if (-not $MsiGenerator) {
     $candidate = Join-Path $root "msi-generator\msi-generator.exe"
     if (Test-Path -LiteralPath $candidate) { $MsiGenerator = $candidate }
 }
 
-Require-File $ExePath "DevCentr.exe"
-Require-File $FreetypePath "libfreetype-6.dll"
+Require-File $ExePath "Vibrato.exe"
+Require-File $HelpersdPath "helpersd.exe"
 Require-File $LicensePath "LICENSE"
 Require-File $NsiPath "NSIS script"
 
 $payload = Join-Path $DistDir "payload"
-$portableFolder = Join-Path $DistDir "DevCentr-windows-x64"
+$portableFolder = Join-Path $DistDir "Vibrato-windows-x64"
 $upload = Join-Path $DistDir "upload"
-$setupName = "DevCentr-windows-x64-setup.exe"
-$zipName = "DevCentr-windows-x64.zip"
-$msiName = "DevCentr-windows-x64.msi"
+$setupName = "Vibrato-windows-x64-setup.exe"
+$zipName = "Vibrato-windows-x64.zip"
+$msiName = "Vibrato-windows-x64.msi"
 $setupPath = Join-Path $DistDir $setupName
 $zipPath = Join-Path $DistDir $zipName
 $msiPath = Join-Path $DistDir $msiName
@@ -76,22 +76,20 @@ New-Item -ItemType Directory -Force -Path $payload | Out-Null
 New-Item -ItemType Directory -Force -Path $portableFolder | Out-Null
 New-Item -ItemType Directory -Force -Path $upload | Out-Null
 
-Copy-Item -LiteralPath $ExePath -Destination (Join-Path $payload "DevCentr.exe")
-Copy-Item -LiteralPath $FreetypePath -Destination (Join-Path $payload "libfreetype-6.dll")
+Copy-Item -LiteralPath $ExePath -Destination (Join-Path $payload "Vibrato.exe")
+Copy-Item -LiteralPath $HelpersdPath -Destination (Join-Path $payload "helpersd.exe")
 Copy-Item -LiteralPath $LicensePath -Destination (Join-Path $payload "LICENSE")
 
-# Runtime UI + bundled catalog fallbacks (installed exe no longer depends on getcwd()).
-$uiSrc = Join-Path $root "app\src\ui\main.sdl"
-$uiDestDir = Join-Path $payload "ui"
-New-Item -ItemType Directory -Force -Path $uiDestDir | Out-Null
-Require-File $uiSrc "main.sdl"
-Copy-Item -LiteralPath $uiSrc -Destination (Join-Path $uiDestDir "main.sdl")
-
+# Bundled data the exe loads from its own folder (installed exe never depends on getcwd()).
+# Keep in sync with installFiles in app/src/modules/infra/self_update.d and Vibrato.nsi.
 $assetCopies = @(
     @{ Src = "app\src\modules\cli_tools\fallback-tools.json"; Dest = "fallback-tools.json" },
     @{ Src = "app\src\modules\toolchain_advisor\fallback-advisor.sdl"; Dest = "fallback-advisor.sdl" },
     @{ Src = "app\src\modules\toolchain_advisor\fallback-advisor.json"; Dest = "fallback-advisor.json" },
-    @{ Src = "app\src\modules\wsl_manager\distro-guide.sdl"; Dest = "distro-guide.sdl" }
+    @{ Src = "app\src\modules\wsl_manager\distro-guide.sdl"; Dest = "distro-guide.sdl" },
+    @{ Src = "app\src\modules\content_create\content-types.sdl"; Dest = "content-types.sdl" },
+    @{ Src = "app\src\modules\services\ai_stack_domain_pack.sdl"; Dest = "ai_stack_domain_pack.sdl" },
+    @{ Src = "app\src\modules\services\agent_shell_registry.sdl"; Dest = "agent_shell_registry.sdl" }
 )
 foreach ($a in $assetCopies) {
     $src = Join-Path $root $a.Src
@@ -101,12 +99,15 @@ foreach ($a in $assetCopies) {
         Write-Warning "Optional asset missing: $src"
     }
 }
-
-# NSIS currently installs payload root files only; also ship ui\ via recursive copy below.
-# Extend NSI to pick up ui\ and fallbacks.
+$langSrc = Join-Path $root "app\src\modules\languages"
+$langDest = Join-Path $payload "languages"
+New-Item -ItemType Directory -Force -Path $langDest | Out-Null
+Get-ChildItem -LiteralPath $langSrc -Filter *.sdl -File | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $langDest $_.Name)
+}
 
 $portableReadme = Join-Path $root "packaging\windows\portable-readme.txt"
-Copy-Item -Path (Join-Path $payload "*") -Destination $portableFolder
+Copy-Item -Path (Join-Path $payload "*") -Destination $portableFolder -Recurse
 if (Test-Path -LiteralPath $portableReadme) {
     Copy-Item -LiteralPath $portableReadme -Destination (Join-Path $portableFolder "README.txt")
 }
@@ -147,19 +148,19 @@ while ($fourPart.Count -lt 4) { $fourPart += "0" }
 $msiVersion = ($fourPart | Select-Object -First 4) -join "."
 
 if ($MsiGenerator -and (Test-Path -LiteralPath $MsiGenerator)) {
-    $specPath = Join-Path $DistDir "devcentr-msi-spec.json"
-    $exeUnix = Slant ((Join-Path $payload "DevCentr.exe"))
-    $ftUnix = Slant ((Join-Path $payload "libfreetype-6.dll"))
+    $specPath = Join-Path $DistDir "vibrato-msi-spec.json"
+    $exeUnix = Slant ((Join-Path $payload "Vibrato.exe"))
+    $helpersdUnix = Slant ((Join-Path $payload "helpersd.exe"))
     $spec = @"
 {
-  "name": "DevCentr",
-  "manufacturer": "DevCentr.org",
+  "name": "DevCentr Vibrato",
+  "manufacturer": "DevCentr",
   "productVersion": "$msiVersion",
   "productCode": "{C0DD4421-D590-471A-B708-0BCA094867CA}",
   "upgradeCode": "{82432E2B-9B94-4F7A-BF1A-CD6D9EEB81D1}",
   "rootFolder": {
     "id": "INSTALLDIR",
-    "name": "DevCentr",
+    "name": "Vibrato",
     "parentId": "",
     "subfolders": []
   },
@@ -169,8 +170,8 @@ if ($MsiGenerator -and (Test-Path -LiteralPath $MsiGenerator)) {
       "guid": "{D14A301E-7AC2-41AA-AB57-9C2796E98B7C}",
       "directoryId": "INSTALLDIR",
       "files": [
-        { "id": "MainExe", "sourcePath": "$exeUnix", "targetName": "DevCentr.exe" },
-        { "id": "FreeType", "sourcePath": "$ftUnix", "targetName": "libfreetype-6.dll" }
+        { "id": "MainExe", "sourcePath": "$exeUnix", "targetName": "Vibrato.exe" },
+        { "id": "Helpersd", "sourcePath": "$helpersdUnix", "targetName": "helpersd.exe" }
       ],
       "registryEntries": []
     }
@@ -178,7 +179,7 @@ if ($MsiGenerator -and (Test-Path -LiteralPath $MsiGenerator)) {
   "features": [
     {
       "id": "Complete",
-      "title": "DevCentr",
+      "title": "DevCentr Vibrato",
       "description": "Development Orchestration Suite",
       "level": 1,
       "componentIds": ["MainComponent"]

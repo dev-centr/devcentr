@@ -24,7 +24,7 @@ private string[] runGit(string repoRoot, string[] args, out int status)
 
     try
     {
-        auto pipes = pipeProcess(["git"] ~ args, Redirect.stdout | Redirect.stderr, null, Config.none, repoRoot);
+        auto pipes = pipeProcess(["git"] ~ args, Redirect.stdout | Redirect.stderr, null, Config.suppressConsole, repoRoot);
         string output;
         foreach (line; pipes.stdout.byLine)
         {

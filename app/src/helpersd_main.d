@@ -12,6 +12,7 @@ import modules.helpers.model;
 import modules.helpers.monitor;
 import modules.helpers.probes;
 import modules.helpers.registry;
+import modules.infra.console_attach : attachParentConsoleIfAny;
 import std.conv : to, ConvException;
 import std.file : exists, readText, thisExePath;
 import std.path : buildPath, dirName;
@@ -20,6 +21,7 @@ import std.string : strip, toLower;
 
 int main(string[] args)
 {
+    attachParentConsoleIfAny();
     if (args.length < 2)
     {
         printUsage();
@@ -71,7 +73,7 @@ int main(string[] args)
 
 private void printUsage()
 {
-    writeln("helpersd — DevCentr Shared Helper Monitor Daemon & Probe Delegate");
+    writeln("helpersd — DevCentr Vibrato Shared Helper Monitor Daemon & Probe Delegate");
     writeln("Usage:");
     writeln("  helpersd check [--json] [--notify]            Run live sweep (Conditions + Helpers), update live-status.json");
     writeln("  helpersd check-compat <helper-id> [--json]    Run decoupled Tier-2 compatibility probe for a Helper");
@@ -85,10 +87,14 @@ private void printUsage()
 
 private string resolveDevCentrExe()
 {
-    string sibling = buildPath(dirName(thisExePath()), "DevCentr.exe");
-    if (exists(sibling))
-        return sibling;
-    return "DevCentr.exe";
+    string dir = dirName(thisExePath());
+    string vibrato = buildPath(dir, "Vibrato.exe");
+    if (exists(vibrato))
+        return vibrato;
+    string legacy = buildPath(dir, "DevCentr.exe");
+    if (exists(legacy))
+        return legacy;
+    return "Vibrato.exe";
 }
 
 private bool findHelperById(string helperId, out HelperEntry found)
@@ -126,7 +132,7 @@ private int cmdCheck(string[] args, string devcentrExe)
         return 0;
     }
 
-    writefln("DevCentr Monitor Sweep (OS %s | %d condition alert(s), %d helper alert(s))",
+    writefln("DevCentr Vibrato Monitor Sweep (OS %s | %d condition alert(s), %d helper alert(s))",
         currentOsBuildSignature(), countAttentionConditions(conditions), countAttentionHelpers(entries));
 
     if (conditions.length > 0)
@@ -314,7 +320,7 @@ private int cmdNotifyState(string devcentrExe)
     string state = queryUserNotificationStateName(ok);
     writefln("OS Build Signature      : %s", currentOsBuildSignature());
     writefln("User Notification State : %s (safe to notify now: %s)", state, ok ? "YES" : "DEFER — fullscreen/busy");
-    writefln("DevCentr Deep-Link      : \"%s\" --mode=helpers", devcentrExe);
+    writefln("Vibrato Deep-Link       : \"%s\" --mode=helpers", devcentrExe);
     writefln("Live Snapshot Path      : %s", liveStatusFilePath());
     writefln("Case Reviewer Log       : %s", compatLogFilePath());
     return 0;

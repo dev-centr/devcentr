@@ -1,0 +1,30 @@
+= 2026-12-01
+
+:hide-page:
+:navtree-parent: changelog.adoc
+:page-audience: maintainers
+:page-usage-context: Changelog detail
+
+== Renamed to DevCentr Vibrato, WinGet packaging, and v0.2.0 release
+
+=== Product and repository rename
+
+* GitHub repository renamed from `dev-centr/devcentr` to `dev-centr/vibrato`.
+* Product display name is **DevCentr Vibrato** (short: **Vibrato**); organization brand remains **DevCentr**.
+* DUB root package is `devcentr-vibrato`, app package is `vibrato`, target executable is `Vibrato.exe`.
+* Windows per-user install directory is `%LOCALAPPDATA%\Programs\Vibrato` and Start Menu shortcut is `DevCentr Vibrato\DevCentr Vibrato.lnk`.
+* Self-update checks `https://api.github.com/repos/dev-centr/vibrato/releases/latest` and compares against `app/src/modules/infra/vibrato-version.txt`.
+* Deep-link handler accepts both `vibrato://helpers` and legacy `devcentr://helpers`.
+
+=== WinGet packaging and release CI
+
+* Added `packaging/winget/DevCentr.Vibrato*.yaml` (`InstallerType: nullsoft`, `Scope: user`, `AppsAndFeaturesEntries` matching `Vibrato.nsi`).
+* Updated `packaging/windows/Vibrato.nsi` with `Publisher: DevCentr`, `URLInfoAbout`, `QuietUninstallString`, and process termination for both `Vibrato.exe` and `helpersd.exe`.
+* Added `publish-winget` job in `.github/workflows/release.yml` (runs on stable `v*` tags after GitHub Release upload via `vedantmgoyal9/winget-releaser@v2`, skipping gracefully with a warning if `WINGET_TOKEN` is unset) and `.github/workflows/winget.yml` for manual dispatch.
+
+=== Dependency verification and bug fixes
+
+* Verified build, unit tests, and headless `--self-test` against latest DUB registry versions: `tgc` 0.2.0, `dew` 0.1.9, `dui` 0.1.6, and `project-map` 0.1.5.
+* Fixed `modules.repo_tools.git_viewers.isExecutableInstalled` calling `std.file.isFile` without `exists(...)`, which threw `FileException` on the first PATH segment lacking a candidate viewer (`git-viewers` background task error).
+
+Contact:: DevCentr.org — support@devcentr.org

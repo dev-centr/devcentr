@@ -79,7 +79,7 @@ Learn more links to the Toolchain Management Pattern explanation.
 | `modules.ecosystems` — load language SDL, decide advisory, render community tools list.
 
 | **Per-ecosystem page**
-| Thin page shell in `main.sdl` (e.g. `pageFlutter`) that mounts `EcosystemManagerPanel` for that id.
+| Thin page in `app/src/app.d` (e.g. `buildFlutter`) that mounts `EcosystemManagerPanel` for that id.
 |===
 
 == Entry points (Flutter — first instance)

@@ -8,38 +8,38 @@ ifdef::env-github[]
 ++++
 <a id="readme-top"></a>
 <div align="center">
-<a href="https://github.com/dev-centr/devcentr/graphs/contributors"><img src="https://img.shields.io/github/contributors/dev-centr/devcentr.svg?style=for-the-badge" alt="Contributors"></a>
-<a href="https://github.com/dev-centr/devcentr/network/members"><img src="https://img.shields.io/github/forks/dev-centr/devcentr.svg?style=for-the-badge" alt="Forks"></a>
-<a href="https://github.com/dev-centr/devcentr/stargazers"><img src="https://img.shields.io/github/stars/dev-centr/devcentr.svg?style=for-the-badge" alt="Stars"></a>
-<a href="https://github.com/dev-centr/devcentr/issues"><img src="https://img.shields.io/github/issues/dev-centr/devcentr.svg?style=for-the-badge" alt="Issues"></a>
-<a href="https://github.com/dev-centr/devcentr/blob/main/LICENSE"><img src="https://img.shields.io/github/license/dev-centr/devcentr.svg?style=for-the-badge" alt="License"></a>
+<a href="https://github.com/dev-centr/vibrato/graphs/contributors"><img src="https://img.shields.io/github/contributors/dev-centr/vibrato.svg?style=for-the-badge" alt="Contributors"></a>
+<a href="https://github.com/dev-centr/vibrato/network/members"><img src="https://img.shields.io/github/forks/dev-centr/vibrato.svg?style=for-the-badge" alt="Forks"></a>
+<a href="https://github.com/dev-centr/vibrato/stargazers"><img src="https://img.shields.io/github/stars/dev-centr/vibrato.svg?style=for-the-badge" alt="Stars"></a>
+<a href="https://github.com/dev-centr/vibrato/issues"><img src="https://img.shields.io/github/issues/dev-centr/vibrato.svg?style=for-the-badge" alt="Issues"></a>
+<a href="https://github.com/dev-centr/vibrato/blob/main/LICENSE"><img src="https://img.shields.io/github/license/dev-centr/vibrato.svg?style=for-the-badge" alt="License"></a>
 <br />
-<h3 align="center">DevCentr DOS (Development Orchestration Suite)</h3>
+<h3 align="center">DevCentr Vibrato — Development Orchestration Suite (DOS)</h3>
 <p align="center">
-A developer center app for configuring dev machines and managing software projects.<br />
+A desktop orchestration suite for configuring dev machines and managing software projects.<br />
 <a href="https://docs.devcentr.org"><strong>Explore the docs »</strong></a><br /><br />
-<a href="https://github.com/dev-centr/devcentr/issues">Report Bug</a>
+<a href="https://github.com/dev-centr/vibrato/issues">Report Bug</a>
 &middot;
-<a href="https://github.com/dev-centr/devcentr/issues">Request Feature</a>
+<a href="https://github.com/dev-centr/vibrato/issues">Request Feature</a>
 </p>
 </div>
 ++++
 endif::[]
 
 ifndef::env-github[]
-image:https://img.shields.io/github/contributors/dev-centr/devcentr.svg?style=for-the-badge[Contributors,link=https://github.com/dev-centr/devcentr/graphs/contributors]
-image:https://img.shields.io/github/forks/dev-centr/devcentr.svg?style=for-the-badge[Forks,link=https://github.com/dev-centr/devcentr/network/members]
-image:https://img.shields.io/github/stars/dev-centr/devcentr.svg?style=for-the-badge[Stars,link=https://github.com/dev-centr/devcentr/stargazers]
-image:https://img.shields.io/github/issues/dev-centr/devcentr.svg?style=for-the-badge[Issues,link=https://github.com/dev-centr/devcentr/issues]
-image:https://img.shields.io/github/license/dev-centr/devcentr.svg?style=for-the-badge[License,link=https://github.com/dev-centr/devcentr/blob/main/LICENSE]
+image:https://img.shields.io/github/contributors/dev-centr/vibrato.svg?style=for-the-badge[Contributors,link=https://github.com/dev-centr/vibrato/graphs/contributors]
+image:https://img.shields.io/github/forks/dev-centr/vibrato.svg?style=for-the-badge[Forks,link=https://github.com/dev-centr/vibrato/network/members]
+image:https://img.shields.io/github/stars/dev-centr/vibrato.svg?style=for-the-badge[Stars,link=https://github.com/dev-centr/vibrato/stargazers]
+image:https://img.shields.io/github/issues/dev-centr/vibrato.svg?style=for-the-badge[Issues,link=https://github.com/dev-centr/vibrato/issues]
+image:https://img.shields.io/github/license/dev-centr/vibrato.svg?style=for-the-badge[License,link=https://github.com/dev-centr/vibrato/blob/main/LICENSE]
 
-= DevCentr DOS (Development Orchestration Suite)
+= DevCentr Vibrato — Development Orchestration Suite (DOS)
 
-A developer center app for configuring dev machines and managing software projects.
+A desktop orchestration suite for configuring dev machines and managing software projects.
 
 link:https://docs.devcentr.org[Explore the docs] ·
-link:https://github.com/dev-centr/devcentr/issues[Report Bug] ·
-link:https://github.com/dev-centr/devcentr/issues[Request Feature]
+link:https://github.com/dev-centr/vibrato/issues[Report Bug] ·
+link:https://github.com/dev-centr/vibrato/issues[Request Feature]
 endif::[]
 
 ++++
@@ -51,9 +51,9 @@ toc::[]
 </details>
 ++++
 
-**TL;DR:** DevCentr is an app to manage software development on Windows, macOS, and Linux+GNU.
+**TL;DR:** **DevCentr Vibrato** (short: **Vibrato**) is a desktop app to manage software development on Windows, macOS, and Linux+GNU.
 
-DevCentr is a **Development Orchestration Suite (DOS)**—a platform (collection of apps and services) that sits a layer above the code to manage the complexity of the modern developer's world. By treating development as an integrated ecosystem rather than just a hodgepodge of siloed tools, DevCentr provides an integrated workspace and infrastructure environment designed for the future of engineering. *Dev OS* is a useful casual association, not the public category. **DevOps** is one facet of the suite (CI/CD, infra, traditional ops)—not the whole product.
+DevCentr Vibrato is a **Development Orchestration Suite (DOS)**—a platform (collection of apps and services) that sits a layer above the code to manage the complexity of the modern developer's world. By treating development as an integrated ecosystem rather than just a hodgepodge of siloed tools, Vibrato provides an integrated workspace and infrastructure environment designed for the future of engineering. *Dev OS* is a useful casual association, not the public category. **DevOps** is one facet of the suite (CI/CD, infra, traditional ops)—not the whole product.
 
 == About The Project
 
@@ -130,9 +130,16 @@ Site: link:https://devcentr.org[devcentr.org] — Docs: link:https://docs.devcen
 
 == Getting Started
 
-**Windows x64:** download the installer `DevCentr-windows-x64-setup.exe` from link:https://github.com/dev-centr/devcentr/releases/latest[the latest GitHub release] (or from link:https://devcentr.app[devcentr.app]). The zip on that release is a **portable** build only (`DevCentr.exe` + FreeType), not the installer.
+**Windows x64 (WinGet):**
 
-Tagged `v*` builds are produced by CI (`.github/workflows/release.yml`). See `CI-INSTALLER.adoc`.
+[source,powershell]
+----
+winget install DevCentr.Vibrato
+----
+
+**Windows x64 (direct installer):** download `Vibrato-windows-x64-setup.exe` from link:https://github.com/dev-centr/vibrato/releases/latest[the latest GitHub release] (or from link:https://devcentr.org/vibrato[devcentr.org/vibrato]). The zip on that release is a **portable** build (`Vibrato.exe` + `helpersd.exe` + bundled data), not the installer.
+
+Tagged `v*` builds are produced by CI (`.github/workflows/release.yml`), which also triggers the Winget publishing job on stable release tags. See `CI-INSTALLER.adoc`.
 
 See link:https://docs.devcentr.org[docs.devcentr.org] for install and setup guides.
 
@@ -155,7 +162,7 @@ Prefer repo-local library docs and source clones for version-sensitive work:
 * Keep your machine-specific manifest in `AI-LOCAL-LIBRARY-DOCS.local.json5` (ignored by git)
 * Use `AI-LOCAL-LIBRARY-DOCS.example.json5` as the template
 
-For DevCentr, local indexed docs are usually better than web search for `std`, `dlangui`, and `sdlang-d`, because AI agents can search the exact checked-out sources inside the repo tree. Use web search only as a fallback when the local docs are missing or obviously stale.
+For DevCentr, local indexed docs are usually better than web search for `std`, `dew`, `dui`, and `sdlang-d`, because AI agents can search the exact checked-out sources inside the repo tree. Use web search only as a fallback when the local docs are missing or obviously stale.
 
 == Contributing
 
@@ -164,8 +171,8 @@ See link:CONTRIBUTING.md[CONTRIBUTING.md].
 === Top contributors
 
 ++++
-<a href="https://github.com/dev-centr/devcentr/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=dev-centr/devcentr" alt="contributors" />
+<a href="https://github.com/dev-centr/vibrato/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=dev-centr/vibrato" alt="contributors" />
 </a>
 ++++
 
@@ -181,7 +188,8 @@ See link:LICENSE[LICENSE] (**CSL-1.0-BCI**). Family overview: xref:publishing:li
 
 DevCentr.org — support@devcentr.org
 
-* Project: https://github.com/dev-centr/devcentr
+* Project: https://github.com/dev-centr/vibrato
+* Product page: https://devcentr.org/vibrato
 * Site: https://devcentr.org
 
 ++++

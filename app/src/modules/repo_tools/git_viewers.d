@@ -36,8 +36,10 @@ bool isExecutableInstalled(string exeName)
         auto segments = path.splitter(';').array;
         foreach (seg; segments)
         {
+            if (seg.length == 0)
+                continue;
             auto candidate = buildPath(seg, exeName);
-            if (isFile(candidate))
+            if (exists(candidate) && isFile(candidate))
             {
                 return true;
             }
@@ -45,7 +47,7 @@ bool isExecutableInstalled(string exeName)
             if (!exeName.endsWith(".exe"))
             {
                 auto candidateExe = candidate ~ ".exe";
-                if (isFile(candidateExe))
+                if (exists(candidateExe) && isFile(candidateExe))
                 {
                     return true;
                 }
@@ -61,8 +63,10 @@ bool isExecutableInstalled(string exeName)
         auto segments = path.splitter(':').array;
         foreach (seg; segments)
         {
+            if (seg.length == 0)
+                continue;
             auto candidate = buildPath(seg, exeName);
-            if (isFile(candidate))
+            if (exists(candidate) && isFile(candidate))
             {
                 return true;
             }
@@ -76,10 +80,10 @@ GitViewer[] detectInstalledViewers()
 {
     GitViewer[] viewers;
 
-    // Always include the built-in DevCentr Git viewer.
+    // Always include the built-in Vibrato Git viewer.
     viewers ~= GitViewer(
-        "devcentr-builtin",
-        "DevCentr Git Viewer",
+        "vibrato-builtin",
+        "Vibrato Git Viewer",
         GitViewerType.builtin,
         "builtin-git-viewer",
         "",

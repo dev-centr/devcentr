@@ -43,4 +43,4 @@ The manager is implemented as a set of D-language modules within the `dev_center
 
 * **`modules.template_installer.installer`**: Handles the local cache of the `templates` repository, performing Git-based updates with a 24-hour freshness check.
 * **`modules.template_installer.project_manager`**: Bridges the template installer with the `ProjectRecognizer`. It enables stack-to-template mapping and the "Save as Template" functionality.
-* **`DevCenterApp` (DlangUI)**: Orchestrates the user interface for browsing the template library and managing project-specific workspace configurations.
+* **`DevCenterApp` (dew/dui)**: Orchestrates the user interface for browsing the template library and managing project-specific workspace configurations.

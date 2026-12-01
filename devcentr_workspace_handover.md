@@ -32,4 +32,4 @@ Additionally, the request included combining the initialization block into a Com
 ## Notes
 - Do not use `sed` or `Get-Content -replace` globally across the codebase. Stick to `replace_file_content` or `multi_replace_file_content`.
 - Use `pnpm` and `dub` locally to verify builds.
-- Target `app/src/` for DlangUI components and logic.
+- Target `app/src/` for dew/dui components and logic.

@@ -33,7 +33,7 @@ Do **not** default to Cascadia *Code* (ligatures) for DevCentr terminals. Mono i
 . Open **Appearance** in the top bar.
 . Pick one of the five monospace faces above.
 . Preview the face in the editable sample below the radios; type to judge legibility (`0O`, `1lI`, short D snippet).
-. Toggle **Show ligature demo line** to show or hide `!= === -> |>` under the main preview. dlangui does not enable OpenType ligatures — the toggle is preview-only; terminal and editor ligatures follow OS/editor settings. Persisted as `codeFontLigatures` in `ui-settings.json`.
+. Toggle **Show ligature demo line** to show or hide `!= === -> |>` under the main preview. The DevCentr renderer does not enable OpenType ligatures — the toggle is preview-only; terminal and editor ligatures follow OS/editor settings. Persisted as `codeFontLigatures` in `ui-settings.json`.
 . If the face is missing, Appearance warns you and offers **Install selected font** when `scriptbook` is on `PATH` (runs the matching `examples/fonts/install-*.cmk` playbook against `equivalence-rules-cli`). Preview and install status refresh when the Scriptbook process finishes — no need to close the dialog.
 . Optionally set **repository terminal** shell preference (`auto` prefers Nushell when `nu` is on `PATH`) and **Env refresh: inject and run**.
 . Save. Stored in `~/.dev-center/ui-settings.json` as `codeFontFace`, `codeFontLigatures`, `terminalShell`, and `envRefreshAutoRun`.
@@ -105,7 +105,7 @@ That is a settings dialog, not a font manager for the operating system or for we
 
 | Real ligatures in the preview widget
 | Blocked on toolkit
-| dlangui EditBox does not apply OpenType ligatures. The checkbox only shows or hides a demo line.
+| The DevCentr renderer does not apply OpenType ligatures. The checkbox only shows or hides a demo line.
 |===
 
 Roadmap (resume order): optional Nerd Font *toggle*; project Fontsource lock as its own library (DevCentr first client); clearer Install UX when Scriptbook is missing; more Windows winget catalog methods.

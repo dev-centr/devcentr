@@ -234,7 +234,7 @@ Copy should mention **MSVC vs MinGW incompatibility** (object files/linkers) whe
 
 == Theming (match DevCentr shell)
 
-Use the same dark palette as `main.sdl`:
+Use the DevCentr dui theme tokens (light and dark); the legacy dark palette was:
 
 * Page background: inherited from content area.
 * Cards: `#252525`.
@@ -251,8 +251,8 @@ Use the same dark palette as `main.sdl`:
 | UI panel (desktop) | `app/src/modules/toolchain_advisor/ui.d` — `ToolchainAdvisorPanel`, `DecisionStepBox`, `FlowConnector`
 | Model / ranking (desktop) | `app/src/modules/toolchain_advisor/model.d` (D; mirrors TS core)
 | Web UI | `devcentr.org/src/routes/stack-advisor.tsx`, `devcentr.org/src/components/StackAdvisor.tsx`
-| Page shell | `app/src/ui/main.sdl` — `pageToolchainAdvisor`, `toolchainAdvisorHost`, `btnRefreshAdvisorCatalog`
-| Navigation | `app/src/app.d` — page index 7, home card, sidebar `navToolchainAdvisor`
+| Page shell | `app/src/app.d` — `buildAdvisor` (sidebar page **Stack Advisor**)
+| Navigation | `app/src/app.d` — sidebar entry **Stack Advisor** in the page list, home card
 
 == Future enhancements
 

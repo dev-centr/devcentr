@@ -208,7 +208,7 @@ private HelperEntry probeEncodingGuardHelper()
     );
     h.shortDescription = "Global git pre-commit guard that blocks double-encoded UTF-8 mojibake from Windows PowerShell 5.1 writes.";
     h.docsUrl = "https://docs.devcentr.org/";
-    h.issueRepoUrl = "https://github.com/dev-centr/devcentr";
+    h.issueRepoUrl = "https://github.com/dev-centr/vibrato";
 
     try
     {
@@ -452,7 +452,7 @@ private bool isCliAvailable(string name)
         version (Windows)
             auto r = execute(["where", name], null, Config.suppressConsole);
         else
-            auto r = execute(["which", name]);
+            auto r = execute(["which", name], null, Config.suppressConsole);
         return r.status == 0 && r.output.strip.length > 0;
     }
     catch (Exception)
@@ -479,7 +479,7 @@ private bool isProcessRunning(string exeBase)
     {
         try
         {
-            auto r = execute(["pgrep", "-x", exeBase]);
+            auto r = execute(["pgrep", "-x", exeBase], null, Config.suppressConsole);
             return r.status == 0;
         }
         catch (Exception)

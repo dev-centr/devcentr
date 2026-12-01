@@ -1,198 +1,166 @@
 module modules.repo_tools.git_viewer_widget;
 
-import dlangui;
-import dlangui.widgets.popup : PopupAlign;
-import dlangui.graphics.drawbuf : DrawBuf;
+import dui;
+import ui.kit;
+import ui.context;
+import ui.modal;
 import modules.repo_tools.git_viewer_indexer;
 import modules.repo_tools.git_attributes_helper;
-import std.conv : to;
-import std.path : baseName;
-import std.datetime.systime : SysTime, unixTimeToStdTime;
 import std.algorithm : max, min, sort;
-import std.file : dirEntries, SpanMode;
-import std.string : toLower;
 import std.array : array;
+import std.conv : to;
+import std.datetime.systime : SysTime, unixTimeToStdTime;
+import std.file : dirEntries, SpanMode;
+import std.path : baseName;
+import std.string : toLower;
 
-/// A custom widget to draw the horizontal commit timeline.
-class TimelineWidget : Widget {
-    GitViewerIndexer _indexer;
-    float _zoom = 1.0f;
-    float _scrollOffset = 0.0f;
-    long _selectedTimestamp = 0;
+private enum bucketCount = 96;
 
-    this(GitViewerIndexer indexer) {
-        super("timeline");
-        _indexer = indexer;
-        layoutWidth(FILL_PARENT).layoutHeight(120);
-        backgroundColor(0x111111);
+/// Built-in Git viewer: file list, commit timeline (bucketed), indexing controls.
+private final class GitViewerModal : Modal
+{
+    GitViewerIndexer indexer;
+    string repoRoot;
+    string[] files;
+    int selectedBucket = -1;
+    size_t lastCount;
+
+    this(string repoRoot)
+    {
+        super("Git Viewer — " ~ baseName(repoRoot));
+        this.repoRoot = repoRoot;
+        indexer = new GitViewerIndexer(repoRoot);
+        indexer.start();
+        try
+        {
+            foreach (entry; dirEntries(repoRoot, SpanMode.shallow))
+                files ~= baseName(entry.name);
+        }
+        catch (Exception)
+        {
+        }
+        files.sort!((a, b) => a.toLower() < b.toLower());
     }
 
-    override void onDraw(DrawBuf buf) {
-        super.onDraw(buf);
-        
-        auto rect = _pos;
-        if (rect.empty) return;
-
-        auto commits = _indexer.commits;
-        if (commits.length == 0) return;
-
-        long minTs = commits[$-1].timestamp;
-        long maxTs = commits[0].timestamp;
-        long duration = maxTs - minTs;
-        if (duration == 0) duration = 1;
-
-        // Draw background
-        buf.fillRect(rect, 0x111111);
-
-        // Draw commit blocks
-        foreach (commit; commits) {
-            float relPos = (commit.timestamp - minTs) / cast(float)duration;
-            int x = cast(int)(rect.left + relPos * rect.width * _zoom - _scrollOffset);
-            
-            // Skip if out of view
-            if (x < rect.left || x > rect.right) continue;
-
-            int width = cast(int)(max(2.0f, commit.filesChanged * 2.0f));
-            int height = cast(int)(min(rect.height - 10, 20 + commit.linesAdded / 100.0f));
-            
-            uint color = 0x444444; // Default unindexed
-            if (commit.isIndexed) {
-                color = 0x007AFF; // Indexed blue
-            } else if (_indexer.isIndexing) {
-                color = 0x9B4DFF; // Indexing purple
-            }
-
-            Rect blockRect = Rect(x, rect.bottom - height - 10, x + width, rect.bottom - 10);
-            buf.fillRect(blockRect, color);
+    override bool tick() @trusted
+    {
+        const n = indexer.commits.length;
+        if (n != lastCount || indexer.isIndexing)
+        {
+            lastCount = n;
+            return true;
         }
-
-        // Draw scrubber/playhead
-        if (_selectedTimestamp != 0) {
-            float relPos = (_selectedTimestamp - minTs) / cast(float)duration;
-            int x = cast(int)(rect.left + relPos * rect.width * _zoom - _scrollOffset);
-            buf.fillRect(Rect(x - 1, rect.top, x + 1, rect.bottom), 0xFFFFFF);
-        }
+        return false;
     }
 
-    override bool onMouseEvent(MouseEvent event) {
-        if (event.action == MouseAction.ButtonDown || (event.action == MouseAction.Move && (event.flags & MouseFlag.LButton))) {
-            // Calculate timestamp from X position
-            auto rect = _pos;
-            if (_indexer.commits.length > 0 && !rect.empty) {
-                long minTs = _indexer.commits[$-1].timestamp;
-                long maxTs = _indexer.commits[0].timestamp;
-                long duration = maxTs - minTs;
-                
-                float relPos = (event.x - rect.left + _scrollOffset) / (rect.width * _zoom);
-                _selectedTimestamp = cast(long)(minTs + relPos * min(1.0f, max(0.0f, duration)));
-                invalidate();
-                return true;
-            }
+    override void closed() @trusted
+    {
+        indexer.pause();
+    }
+
+    override Widget[] actions() @trusted
+    {
+        return [Btn(indexer.isPaused ? "Resume Indexing" : "Pause Indexing", () @trusted {
+            if (indexer.isPaused)
+                indexer.resume();
+            else
+                indexer.pause();
+            uiRebuild();
+        })];
+    }
+
+    override Widget build() @trusted
+    {
+        auto commits = indexer.commits;
+        Widget[] fileRows = [Label("Files", LabelStyle.headline)];
+        foreach (f; files)
+        {
+            if (f == ".gitattributes")
+                fileRows ~= ClickRow(HStack(Label(f).flexGrow(1), Badge("locations…", BadgeVariant.outline))
+                    .alignItems(AlignItems.Center).width(Length.percent(100)), false,
+                    () @trusted { showGitAttributesLocationsDialog(repoRoot); });
+            else
+                fileRows ~= Label(f);
         }
-        return super.onMouseEvent(event);
+
+        Widget[] detail;
+        if (commits.length == 0)
+            detail ~= Muted(indexer.isIndexing ? "Reading history…" : "No commits found.");
+        else
+        {
+            const long minTs = commits[$ - 1].timestamp;
+            const long maxTs = commits[0].timestamp;
+            const long span = max(1L, maxTs - minTs);
+            size_t[bucketCount] counts;
+            size_t[bucketCount] indexed;
+            foreach (ref c; commits)
+            {
+                auto b = cast(size_t) min(bucketCount - 1, (c.timestamp - minTs) * bucketCount / span);
+                counts[b]++;
+                if (c.isIndexed)
+                    indexed[b]++;
+            }
+            size_t peak = 1;
+            foreach (c; counts)
+                peak = max(peak, c);
+            Widget[] bars;
+            foreach (i; 0 .. bucketCount)
+            {
+                const h = counts[i] ? 6 + 74.0f * counts[i] / peak : 2;
+                const color = cast(int) i == selectedBucket ? ColorRgba(255, 255, 255, 255)
+                    : indexed[i] == counts[i] && counts[i] ? ColorRgba(0, 122, 255, 255)
+                    : indexer.isIndexing ? ColorRgba(155, 77, 255, 255) : ColorRgba(110, 110, 110, 255);
+                const bi = cast(int) i;
+                bars ~= ClickRow(VStack(Spacer().flexGrow(1), Container().height(h).width(Length.percent(100)).background(color))
+                    .height(84).width(Length.percent(100)).alignItems(AlignItems.Stretch), false,
+                    () @trusted { selectedBucket = bi; uiRebuild(); }).flexGrow(1);
+            }
+            detail ~= Label("Timeline (" ~ to!string(commits.length) ~ " commits)", LabelStyle.headline);
+            detail ~= HStack(bars).spacing(1).width(Length.percent(100)).alignItems(AlignItems.End);
+            detail ~= Row(Label(fmtDate(minTs), LabelStyle.caption), Spacer().flexGrow(1), Label(fmtDate(maxTs), LabelStyle.caption));
+            detail ~= Muted("Blue = indexed, purple = indexing, grey = pending. Click a bar to list its commits.");
+            if (selectedBucket >= 0)
+            {
+                Widget[] rows;
+                foreach (ref c; commits)
+                {
+                    auto b = cast(int) min(bucketCount - 1, (c.timestamp - minTs) * bucketCount / span);
+                    if (b != selectedBucket)
+                        continue;
+                    rows ~= Card(Label(c.subject, LabelStyle.headline),
+                        Label(c.hash[0 .. min(10, c.hash.length)] ~ "  " ~ fmtDate(c.timestamp)
+                            ~ (c.isIndexed ? "  +" ~ to!string(c.linesAdded) ~ " −" ~ to!string(c.linesRemoved)
+                                ~ "  " ~ to!string(c.filesChanged) ~ " files" : ""), LabelStyle.caption));
+                    if (rows.length >= 100)
+                        break;
+                }
+                detail ~= LongCol(rows, 4);
+            }
+            else
+                detail ~= Muted("Select a commit range on the timeline to view changes…");
+        }
+
+        if (contentWidth() >= 760)
+            return HStack(VStack(Card(LongCol(fileRows, 2))).width(240).alignItems(AlignItems.Stretch),
+                VStack(detail).spacing(8).flexGrow(1).alignItems(AlignItems.Stretch))
+                .spacing(16).alignItems(AlignItems.Start).width(Length.percent(100));
+        return Col(Col(detail), Card(LongCol(fileRows, 2)));
     }
 }
 
-/// The main Git Viewer window.
-class GitViewerWindow {
-    Window _window;
-    GitViewerIndexer _indexer;
-    string _repoRoot;
-
-    this(string repoRoot) {
-        _repoRoot = repoRoot;
-        _indexer = new GitViewerIndexer(repoRoot);
-        _indexer.start();
+private string fmtDate(long ts) @trusted
+{
+    try
+    {
+        auto t = SysTime(unixTimeToStdTime(ts));
+        return t.toISOExtString()[0 .. 10];
     }
+    catch (Exception)
+        return "?";
+}
 
-    void show() {
-        _window = Platform.instance.createWindow(to!dstring("Git Viewer - " ~ baseName(_repoRoot)), null);
-        
-        auto mainLayout = new VerticalLayout();
-        mainLayout.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).padding(0);
-
-        // Top bar
-        auto topBar = new HorizontalLayout();
-        topBar.layoutWidth(FILL_PARENT).padding(10).backgroundColor(0x1A1A1A);
-        topBar.addChild(new TextWidget(null, "Git Viewer: " ~ to!dstring(baseName(_repoRoot))));
-        mainLayout.addChild(topBar);
-
-        // Center: Tree and Diff (placeholder)
-        auto centerLayout = new HorizontalLayout();
-        centerLayout.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-        
-        auto tree = new ListWidget("repo_tree");
-        tree.layoutWidth(250).layoutHeight(FILL_PARENT).backgroundColor(0x1F1F1F);
-        
-        auto treeAdapter = new StringListAdapter();
-        string[] files;
-        foreach (entry; dirEntries(_repoRoot, SpanMode.shallow)) {
-            files ~= baseName(entry.name);
-        }
-        files.sort!((a, b) => a.toLower() < b.toLower());
-        foreach (f; files) treeAdapter.add(to!dstring(f));
-        tree.adapter = treeAdapter;
-        
-        tree.mouseEvent = delegate(Widget w, MouseEvent event) {
-            if (event.action == MouseAction.ButtonDown && event.button == MouseButton.Right) {
-                // Show context menu if .gitattributes is selected
-                int idx = tree.selectedItemIndex;
-                if (idx >= 0 && idx < treeAdapter.items.length) {
-                    string filename = to!string(treeAdapter.items[idx]);
-                    if (filename == ".gitattributes") {
-                        MenuItem menuRoot = new MenuItem();
-                        auto action = new Action(1, UIString.fromRaw("Show other locations (user, system)..."d));
-                        menuRoot.add(action);
-                        PopupMenu menu = new PopupMenu(menuRoot);
-                        menu.menuItemAction = delegate(const Action a) {
-                            if (a.id == 1) {
-                                showGitAttributesLocationsDialog(_window, _repoRoot);
-                                return true;
-                            }
-                            return false;
-                        };
-                        _window.showPopup(menu, tree, PopupAlign.Point | PopupAlign.Right, event.x, event.y);
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
-        centerLayout.addChild(tree);
-
-        auto diffArea = new VerticalLayout();
-        diffArea.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).padding(20);
-        diffArea.addChild(new TextWidget(null, "Select a commit on the timeline to view changes..."));
-        centerLayout.addChild(diffArea);
-
-        mainLayout.addChild(centerLayout);
-
-        // Bottom: Timeline
-        auto timelineContainer = new VerticalLayout();
-        timelineContainer.layoutWidth(FILL_PARENT).padding(5).backgroundColor(0x111111);
-        
-        auto timeline = new TimelineWidget(_indexer);
-        timelineContainer.addChild(timeline);
-        
-        auto controls = new HorizontalLayout();
-        controls.layoutWidth(FILL_PARENT).padding(5);
-        auto btnPause = new Button(null, "Pause Indexing");
-        btnPause.click = delegate(Widget w) {
-            if (_indexer.isPaused) {
-                _indexer.resume();
-                btnPause.text = "Pause Indexing";
-            } else {
-                _indexer.pause();
-                btnPause.text = "Resume Indexing";
-            }
-            return true;
-        };
-        controls.addChild(btnPause);
-        
-        timelineContainer.addChild(controls);
-        mainLayout.addChild(timelineContainer);
-
-        _window.mainWidget = mainLayout;
-        _window.show();
-    }
+/// Open the built-in Git viewer for `repoRoot`.
+void showGitViewer(string repoRoot)
+{
+    pushModal(new GitViewerModal(repoRoot));
 }

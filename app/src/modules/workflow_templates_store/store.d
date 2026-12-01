@@ -1,6 +1,6 @@
 module modules.workflow_templates_store.store;
 
-import std.process : pipeProcess, wait;
+import std.process : pipeProcess, wait, Config, Redirect;
 import std.algorithm : endsWith;
 import std.path : buildPath;
 import std.file : exists, mkdirRecurse, write;
@@ -30,7 +30,7 @@ string fetchUrl(string url)
 {
     try
     {
-        auto p = pipeProcess(["curl", "-sL", url]);
+        auto p = pipeProcess(["curl", "-sL", url], Redirect.all, null, Config.suppressConsole);
         scope (exit) wait(p.pid);
         string result;
         foreach (line; p.stdout.byLine())

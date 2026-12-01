@@ -6,7 +6,7 @@ import std.algorithm : canFind;
 import std.array : join;
 import std.file : exists, mkdirRecurse, write, remove, readText, dirEntries, SpanMode;
 import std.path : buildPath, expandTilde, dirName;
-import std.process : environment, executeShell;
+import std.process : environment, executeShell, Config;
 import std.file : thisExePath;
 import std.string : replace, indexOf;
 
@@ -302,7 +302,7 @@ exec ` ~ exeQuoted() ~ ` --mode=` ~ a.mode ~ ` --path="$TARGET"
 `;
         write(path, body);
         // best-effort +x
-        executeShell(`chmod +x '` ~ path.replace(`'`, `'\\''`) ~ `'`);
+        executeShell(`chmod +x '` ~ path.replace(`'`, `'\\''`) ~ `'`, null, Config.suppressConsole);
         written ~= path;
     }
     return "Nautilus scripts:\n" ~ written.join("\n");

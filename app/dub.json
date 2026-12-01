@@ -1,18 +1,22 @@
 {
-    "name": "dev-center",
+    "name": "vibrato",
     "targetType": "executable",
-    "targetName": "DevCentr",
-    "sourcePaths": ["src"],
+    "targetName": "Vibrato",
+    "sourcePaths": [
+        "src"
+    ],
+    "stringImportPaths": [
+        "src/modules/infra"
+    ],
     "dependencies": {
-        "arsd-official": "~>11.5.3",
-        "dlangui": {
-            "repository": "git+https://github.com/dlang-supplemental/dlangui.git",
-            "version": "457ffb3c856bedba5fdcf481fc0d787e4c9c1da3"
-        },
+        "dui": "~>0.1.6",
+        "dew": "~>0.1.9",
+        "tgc": "~>0.2.0",
         "sdlang-d": "~>0.10.6",
         "project-map": "~>0.1.4",
         "context7-submit": {
-            "path": "../../context7-submit"
+            "repository": "git+https://github.com/dev-centr/context7-submit.git",
+            "version": "52ca70473a0ab87c49d707f7e492425a866faac4"
         }
     },
     "subConfigurations": {
@@ -26,13 +30,24 @@
             "name": "default",
             "targetType": "executable",
             "mainSourceFile": "src/app.d",
-            "excludedSourceFiles": ["src/compile_catalog.d", "src/helpersd_main.d"]
+            "excludedSourceFiles": [
+                "src/compile_catalog.d",
+                "src/helpersd_main.d"
+            ],
+            "lflags-windows-ldc": [
+                "/SUBSYSTEM:WINDOWS",
+                "/ENTRY:wmainCRTStartup"
+            ]
         },
         {
             "name": "compile-catalog",
             "targetType": "executable",
             "mainSourceFile": "src/compile_catalog.d",
-            "excludedSourceFiles": ["src/app.d", "src/helpersd_main.d"]
+            "excludedSourceFiles": [
+                "src/app.d",
+                "src/helpersd_main.d",
+                "src/ui/host/*.d"
+            ]
         }
     ],
     "subPackages": [
@@ -49,9 +64,16 @@
                 "src/modules/helpers/registry.d",
                 "src/modules/helpers/scm_adapter.d",
                 "src/modules/helpers/monitor.d",
-                "src/modules/system_overview/windows_path_setup.d"
+                "src/modules/system_overview/windows_path_setup.d",
+                "src/modules/infra/console_attach.d"
             ],
-            "importPaths": ["src"]
+            "importPaths": [
+                "src"
+            ],
+            "lflags-windows-ldc": [
+                "/SUBSYSTEM:WINDOWS",
+                "/ENTRY:wmainCRTStartup"
+            ]
         }
     ]
 }

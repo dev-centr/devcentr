@@ -19,7 +19,7 @@ struct AppearanceSettings
 {
     /// Primary monospace face for terminals and code panels. Default: Cascadia Mono.
     string codeFontFace = CODE_FONT_CASCADIA_MONO;
-    /// Preview-only ligature demo line in Appearance (dlangui does not apply OpenType features).
+    /// Preview-only ligature demo line in Appearance (the renderer does not apply OpenType features).
     bool codeFontLigatures = false;
     /// When true, Refresh injects and runs the env refresh command without requiring Enter.
     bool envRefreshAutoRun = false;
@@ -66,7 +66,7 @@ string normalizeTerminalShell(string pref)
     return "auto";
 }
 
-/// Comma-separated faces for dlangui (tries each until one exists).
+/// Comma-separated font faces, tried in order until one exists.
 string codeFontFaceList(string primary)
 {
     auto p = normalizeCodeFontFace(primary);

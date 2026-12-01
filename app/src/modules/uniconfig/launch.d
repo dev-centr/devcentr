@@ -2,7 +2,7 @@ module modules.uniconfig.launch;
 
 import std.file : exists;
 import std.path : baseName, extension;
-import std.process : execute, spawnProcess;
+import std.process : execute, spawnProcess, Config;
 import std.string : toLower, strip;
 
 /// True when `uniconfig` resolves on PATH.
@@ -11,9 +11,9 @@ bool uniConfigOnPath()
     try
     {
         version (Windows)
-            auto r = execute(["where", "uniconfig"]);
+            auto r = execute(["where", "uniconfig"], null, Config.suppressConsole);
         else
-            auto r = execute(["which", "uniconfig"]);
+            auto r = execute(["which", "uniconfig"], null, Config.suppressConsole);
         return r.status == 0 && r.output.strip.length > 0;
     }
     catch (Exception)
@@ -42,7 +42,7 @@ bool openWithUniConfig(string path)
         return false;
     try
     {
-        spawnProcess(["uniconfig", path]);
+        spawnProcess(["uniconfig", path], null, Config.suppressConsole);
         return true;
     }
     catch (Exception)

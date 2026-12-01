@@ -19,11 +19,18 @@
       upstream: "https://github.com/dlang/phobos",
     },
     {
-      id: "dlangui",
-      purpose: "UI framework used by DevCentr",
-      localPath: "docs/_local-library-docs/repos/dlangui",
-      docsHint: "Search README, examples, views, and src/ for real APIs.",
-      upstream: "https://github.com/dlang-supplemental/dlangui",
+      id: "dew",
+      purpose: "Retained-mode UI core used by DevCentr (layout, events, paint)",
+      localPath: "docs/_local-library-docs/repos/dew",
+      docsHint: "Search README and source/dew/ for real APIs (dsl.d, layout.d, event.d).",
+      upstream: "https://github.com/dlang-supplemental/dew",
+    },
+    {
+      id: "dui",
+      purpose: "App kit on top of dew used by DevCentr (components, themes, state)",
+      localPath: "docs/_local-library-docs/repos/dui",
+      docsHint: "Search README and source/dui/ for components and theme tokens.",
+      upstream: "https://github.com/dlang-supplemental/dui",
     },
     {
       id: "sdlang-d",

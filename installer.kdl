@@ -1,22 +1,31 @@
 installer {
-    name "DevCentr"
-    version "0.1.0"
-    id "org.devcentr.DevCentr"
-    publisher "DevCentr.org"
+    name "DevCentr Vibrato"
+    version "0.2.0"
+    id "org.devcentr.Vibrato"
+    publisher "DevCentr"
     description "Development Orchestration Suite"
     plugin "nsis"
-    exe "dist/payload/DevCentr.exe"
+    exe "dist/payload/Vibrato.exe"
     add-to-path false
     extras {
-        installDir "$LOCALAPPDATA\\Programs\\DevCentr"
-        outFile "DevCentr-windows-x64-setup.exe"
+        installDir "$LOCALAPPDATA\\Programs\\Vibrato"
+        outFile "Vibrato-windows-x64-setup.exe"
         productCode "{C0DD4421-D590-471A-B708-0BCA094867CA}"
         requestExecutionLevel "user"
         upgradeCode "{82432E2B-9B94-4F7A-BF1A-CD6D9EEB81D1}"
     }
     files {
-        file "dist/payload/DevCentr.exe"
-        file "dist/payload/libfreetype-6.dll"
+        file "dist/payload/Vibrato.exe"
+        file "dist/payload/helpersd.exe"
         file "dist/payload/LICENSE"
+        file "dist/payload/fallback-tools.json"
+        file "dist/payload/fallback-advisor.sdl"
+        file "dist/payload/fallback-advisor.json"
+        file "dist/payload/distro-guide.sdl"
+        file "dist/payload/content-types.sdl"
+        file "dist/payload/ai_stack_domain_pack.sdl"
+        file "dist/payload/agent_shell_registry.sdl"
+        file "dist/payload/languages/flutter.sdl"
+        file "dist/payload/languages/node.sdl"
     }
 }

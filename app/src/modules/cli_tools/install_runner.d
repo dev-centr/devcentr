@@ -3,7 +3,7 @@ module modules.cli_tools.install_runner;
 import std.file : exists, mkdirRecurse, append;
 import std.path : buildPath, dirName;
 import std.datetime : Clock;
-import std.process : execute;
+import std.process : execute, Config;
 import std.format : format;
 import std.array : replace;
 import modules.cli_tools.model;
@@ -42,12 +42,12 @@ InstallAuditResult runInteractiveInstall(
     append(result.auditLogPath, header);
 
     version (Windows) {
-        auto r = execute(["cmd", "/c", method.command]);
+        auto r = execute(["cmd", "/c", method.command], null, Config.suppressConsole);
         result.output = r.output;
         append(result.auditLogPath, result.output ~ "\n");
         result.success = r.status == 0;
     } else {
-        auto r = execute(["sh", "-c", method.command]);
+        auto r = execute(["sh", "-c", method.command], null, Config.suppressConsole);
         result.output = r.output;
         append(result.auditLogPath, result.output ~ "\n");
         result.success = r.status == 0;
@@ -55,13 +55,13 @@ InstallAuditResult runInteractiveInstall(
 
     if (result.success && verifyCommand.length > 0) {
         version (Windows) {
-            auto vr = execute(["cmd", "/c", verifyCommand]);
+            auto vr = execute(["cmd", "/c", verifyCommand], null, Config.suppressConsole);
             if (vr.status != 0) {
                 append(result.auditLogPath, "verify failed: " ~ verifyCommand ~ "\n");
                 result.success = false;
             }
         } else {
-            auto vr = execute(["sh", "-c", verifyCommand]);
+            auto vr = execute(["sh", "-c", verifyCommand], null, Config.suppressConsole);
             if (vr.status != 0) {
                 append(result.auditLogPath, "verify failed: " ~ verifyCommand ~ "\n");
                 result.success = false;

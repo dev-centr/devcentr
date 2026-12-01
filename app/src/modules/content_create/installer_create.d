@@ -1,10 +1,12 @@
 module modules.content_create.installer_create;
 
-import dlangui;
-import dlangui.dialogs.dialog : Dialog, DialogFlag;
+import dui;
+import ui.kit;
+import ui.context;
+import ui.modal;
 import std.conv : to;
 import std.file : exists;
-import std.process : executeShell;
+import std.process : executeShell, Config;
 import std.string : strip, splitLines;
 
 /// Resolve Ibex (Install Builder EXtension) on PATH or common sibling location.
@@ -15,7 +17,7 @@ string findEasyInstaller()
     {
         foreach (name; ["ibex", "easy-installer"])
         {
-            auto r = executeShell(`where ` ~ name ~ ` 2>NUL`);
+            auto r = executeShell(`where ` ~ name ~ ` 2>NUL`, null, Config.suppressConsole);
             if (r.status == 0 && r.output.strip.length)
                 return r.output.splitLines[0].strip;
         }
@@ -30,7 +32,7 @@ string findEasyInstaller()
     {
         foreach (name; ["ibex", "easy-installer"])
         {
-            auto r = executeShell(`command -v ` ~ name);
+            auto r = executeShell(`command -v ` ~ name, null, Config.suppressConsole);
             if (r.status == 0 && r.output.strip.length)
                 return r.output.splitLines[0].strip;
         }
@@ -46,7 +48,7 @@ string runEasyInstaller(string[] args)
     string cmd = `"` ~ exe ~ `"`;
     foreach (a; args)
         cmd ~= ` "` ~ a ~ `"`;
-    auto r = executeShell(cmd);
+    auto r = executeShell(cmd, null, Config.suppressConsole);
     if (r.status != 0)
         return r.output.length ? r.output : ("exit " ~ to!string(r.status));
     return r.output.length ? r.output : "OK";
@@ -61,85 +63,76 @@ private immutable string[] ciRunnerIds = [
     "bitbucket-pipelines",
 ];
 
-/// New Installer dialog. `preferCi` pre-selects CI pipeline only (Explorer `--mode=emit-ci`).
-void showNewInstallerDialog(Window parent, string folderPath, bool preferCi = false)
+/// New Installer form. `preferCi` pre-selects CI pipeline only (Explorer `--mode=emit-ci`).
+private final class NewInstallerModal : Modal
 {
-    auto dlg = new Dialog(UIString.fromRaw("New Installer Project (Ibex)"d), parent,
-        DialogFlag.Modal | DialogFlag.Resizable, 520, 340);
-    auto root = new VerticalLayout();
-    root.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).padding(12);
-    root.addChild(new TextWidget(null,
-        UIString.fromRaw("Ibex: Package builds locally; CI pipeline only writes workflow files + CI-INSTALLER.adoc."d))
-        .fontSize(9).textColor(0xAAAAAA));
-    root.addChild(new TextWidget(null, to!dstring("Folder: " ~ folderPath))
-        .fontSize(8).textColor(0x888888).margins(Rect(0, 8, 0, 8)));
+    string folderPath;
+    State!size_t intent;
+    State!string plugin;
+    State!size_t runner;
+    State!bool runnerOpen;
+    bool running;
 
-    root.addChild(new TextWidget(null, "Intent:"d).fontSize(9).fontWeight(700));
-    auto rbPackage = new RadioButton("intent_package", UIString.fromRaw("Package (installer.kdl + local build)"d));
-    auto rbCi = new RadioButton("intent_ci", UIString.fromRaw("CI pipeline only (emit workflows)"d));
-    if (preferCi)
-        rbCi.checked = true;
-    else
-        rbPackage.checked = true;
-    root.addChild(rbPackage);
-    root.addChild(rbCi);
+    this(string folderPath, bool preferCi)
+    {
+        super("New Installer Project (Ibex)");
+        this.folderPath = folderPath;
+        intent = preferCi ? 1 : 0;
+        plugin = "portable-zip";
+    }
 
-    auto pluginEdit = new EditLine("plugin");
-    pluginEdit.text = "portable-zip"d;
-    root.addChild(new TextWidget(null, "Plugin id:"d).fontSize(9).margins(Rect(0, 8, 0, 0)));
-    root.addChild(pluginEdit);
+    override Widget[] actions() @trusted
+    {
+        return [PrimaryBtn(running ? "Creating…" : "Create", () @trusted { create(); }, running)];
+    }
 
-    root.addChild(new TextWidget(null, "CI runner:"d).fontSize(9).margins(Rect(0, 8, 0, 0)));
-    dstring[] runnerLabels;
-    foreach (id; ciRunnerIds)
-        runnerLabels ~= to!dstring(id);
-    auto runnerCombo = new ComboBox("ci_runner", runnerLabels);
-    runnerCombo.layoutWidth(FILL_PARENT);
-    runnerCombo.selectedItemIndex = 0;
-    root.addChild(runnerCombo);
+    override Widget build() @trusted
+    {
+        return LongCol([
+            Muted("Ibex: Package builds locally; CI pipeline only writes workflow files + CI-INSTALLER.adoc."),
+            Muted("Folder: " ~ folderPath),
+            Label("Intent", LabelStyle.headline),
+            RadioGroup(cast(const(char)[][])["Package (installer.kdl + local build)", "CI pipeline only (emit workflows)"], intent),
+            formRow("Plugin id", Field(&plugin, "portable-zip")),
+            formRow("CI runner", ComboBox(cast(const(char)[][]) ciRunnerIds, runner, runnerOpen, "Runner")),
+            Row(PrimaryBtn(running ? "Creating…" : "Create", () @trusted { create(); }, running),
+                Btn("Cancel", () @trusted { closeModal(this); })),
+        ], 10);
+    }
 
-    auto row = new HorizontalLayout();
-    row.margins(Rect(0, 12, 0, 0));
-    auto ok = new Button(null, "Create"d);
-    ok.click = delegate(Widget w) {
-        auto plugin = to!string(pluginEdit.text).strip;
-        if (!plugin.length)
-            plugin = "portable-zip";
-        auto runnerIdx = runnerCombo.selectedItemIndex;
-        if (runnerIdx < 0 || runnerIdx >= cast(int) ciRunnerIds.length)
-            runnerIdx = 0;
-        auto runner = ciRunnerIds[runnerIdx];
-
+    private void create()
+    {
+        auto p = plugin.value.strip;
+        if (!p.length)
+            p = "portable-zip";
+        auto idx = runner.value < ciRunnerIds.length ? runner.value : 0;
+        string[] args = intent.value == 1
+            ? ["new-project", folderPath, "--plugin=" ~ p, "--intent=ci-pipeline", "--runner=" ~ ciRunnerIds[idx]]
+            : ["new-project", folderPath, "--plugin=" ~ p];
         string msg;
-        if (rbCi.checked)
-        {
-            msg = runEasyInstaller([
-                "new-project", folderPath,
-                "--plugin=" ~ plugin,
-                "--intent=ci-pipeline",
-                "--runner=" ~ runner,
-            ]);
-        }
-        else
-        {
-            msg = runEasyInstaller(["new-project", folderPath, "--plugin=" ~ plugin]);
-        }
-        parent.showMessageBox(UIString.fromRaw("Installer Project"d), UIString.fromRaw(to!dstring(msg)));
-        dlg.close(null);
-        return true;
-    };
-    auto cancel = new Button(null, "Cancel"d);
-    cancel.click = delegate(Widget w) { dlg.close(null); return true; };
-    row.addChild(ok);
-    row.addChild(cancel);
-    root.addChild(row);
-    dlg.addChild(root);
-    dlg.show();
+        running = true;
+        runAsync("ibex-new-project", () { msg = runEasyInstaller(args); }, (string err) {
+            running = false;
+            closeModal(this);
+            uiMessage("Installer Project", err.length ? err : msg);
+        });
+    }
 }
 
-void runInPlacePath(Window parent, string folderPath)
+void showNewInstallerDialog(string folderPath, bool preferCi = false)
 {
-    auto msg = runEasyInstaller(["inplace-path", "add", folderPath]);
-    parent.showMessageBox(UIString.fromRaw("Install in-place (add to PATH)"d),
-        UIString.fromRaw(to!dstring(msg)));
+    pushModal(new NewInstallerModal(folderPath, preferCi));
+}
+
+/// Add `folderPath` to PATH in place via Ibex (runs in the background, shows a progress page).
+void runInPlacePath(string folderPath)
+{
+    auto m = new FnModal("Install in-place (add to PATH)", () @trusted => Col(
+        Muted("Folder: " ~ folderPath), Muted("Running ibex inplace-path add…")));
+    pushModal(m);
+    string msg;
+    runAsync("ibex-inplace-path", () { msg = runEasyInstaller(["inplace-path", "add", folderPath]); }, (string err) {
+        uiMessage("Install in-place (add to PATH)", err.length ? err : msg);
+        closeModal(m);
+    });
 }

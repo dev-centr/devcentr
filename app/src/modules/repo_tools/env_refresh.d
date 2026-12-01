@@ -6,7 +6,7 @@ import std.digest : toHexString;
 import std.digest.sha : sha1Of;
 import std.file : exists, timeLastModified;
 import std.path : buildPath;
-import std.process : environment, execute;
+import std.process : environment, execute, Config;
 import std.string : strip, toLower;
 
 /// Interactive / worker shells the repo terminal can target.
@@ -46,7 +46,7 @@ bool commandOnPath(string name)
         version (Windows)
             auto result = execute([probe, name], null, Config.suppressConsole);
         else
-            auto result = execute([probe, name]);
+            auto result = execute([probe, name], null, Config.suppressConsole);
         return result.status == 0 && result.output.strip.length > 0;
     }
     catch (Exception)
@@ -214,20 +214,31 @@ string osEnvFingerprint()
 {
     version (Windows)
     {
-        try
+        // Read the persisted Machine/User environment straight from the registry
+        // (no powershell subprocess: this runs on a timer).
+        import std.windows.registry : Registry, RegistryException;
+
+        string blob;
+        foreach (hive; 0 .. 2)
         {
-            import std.process : Config;
-            auto r = execute([
-                "powershell", "-NoLogo", "-NoProfile", "-Command",
-                "[Environment]::GetEnvironmentVariable('Path','Machine') + '|' + " ~
-                "[Environment]::GetEnvironmentVariable('Path','User') + '|' + " ~
-                "[Environment]::GetEnvironmentVariable('PATHEXT','Machine') + '|' + " ~
-                "[Environment]::GetEnvironmentVariable('PATHEXT','User')"
-            ], null, Config.suppressConsole);
-            if (r.status == 0)
-                return toHexString(sha1Of(r.output.strip)).idup;
+            try
+            {
+                auto key = hive == 0
+                    ? Registry.localMachine.getKey(`SYSTEM\CurrentControlSet\Control\Session Manager\Environment`)
+                    : Registry.currentUser.getKey("Environment");
+                foreach (name; ["Path", "PATHEXT"])
+                {
+                    try
+                        blob ~= "|" ~ key.getValue(name).value_SZ;
+                    catch (Exception)
+                        blob ~= "|";
+                }
+            }
+            catch (Exception)
+                blob ~= "||";
         }
-        catch (Exception) { }
+        if (blob.length)
+            return toHexString(sha1Of(blob)).idup;
         return toHexString(sha1Of(environment.get("PATH", "") ~ "|" ~ environment.get("Path", ""))).idup;
     }
     else

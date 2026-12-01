@@ -1,0 +1,42 @@
+= 2026-11-30
+
+:hide-page:
+:navtree-parent: changelog.adoc
+:page-audience: maintainers
+:page-usage-context: Changelog detail
+:page-orig-author: name=Ryan Johnson; harness=Grok Bot
+:page-last-author: name=Ryan Johnson; harness=Grok Bot
+
+== UI moved from dlangui to dew/dui
+
+=== Dependencies
+
+`app/dub.json` declares `dui ~>0.1.6`, `dew ~>0.1.9` and `tgc ~>0.2.0`. They come from the DUB registry with no `path` dependencies and no `dub add-local` overrides. `dlangui` and `arsd-official` are removed. FreeType is no longer needed, so `packaging/windows/redist/` is gone.
+
+`tgc` is linked but is not the default collector. DevCentr hands data from worker threads to the UI thread, and a thread-local heap would free that data when the worker thread ends. Do not run DevCentr with `--DRT-gcopt=gc:tgc` until the worker hand-off uses `tgc` regions.
+
+=== UI host
+
+`app/src/ui/` holds a small Win32/GDI host for `dew` layout trees, along with the kit, modal and context helpers the pages use. All 14 sidebar pages and every dialog are ported, and the top-right icon toggles between light and dark. `DevCentr.exe --self-test` builds every page and dialog in a headless host, and so does the plain binary on non-Windows systems. It exits with code 2 on any failure.
+
+=== Launch and console fixes
+
+* The window shows before any tool probe runs. Probes and network work run on worker threads.
+* Startup runs inside `try`/`catch`. Errors and stack traces go to `%USERPROFILE%\.dev-center\logs\dev-center.log`.
+* Every child process uses `suppressConsole`. `helpersd` never opens a console. The environment fingerprint reads the registry instead of starting PowerShell every few seconds.
+
+=== Updates and install
+
+* A background check of GitHub Releases runs at startup and shows a badge in the top bar. **Check for Updates** runs the same check by hand. When an update is applied, DevCentr launches the setup EXE and closes itself, and the setup EXE stops `helpersd.exe` before it copies files.
+* **Install DevCentr** copies the running build, `helpersd.exe` and the bundled data files to `%LOCALAPPDATA%\Programs\DevCentr` and creates a Start Menu shortcut.
+* The version comes from `app/src/modules/infra/devcentr-version.txt`. `release.yml` writes the tag version there before building.
+
+=== Data files
+
+Several bundled SDL files used KDL-only syntax (`"""` strings, one-line `{ a; b; }` blocks, `via "x"`), which `sdlang-d` cannot parse. They now use plain SDL. These files are `content-types.sdl`, `fallback-advisor.sdl`, `ai_stack_domain_pack.sdl`, `languages/flutter.sdl` and `languages/node.sdl`.
+
+=== Installer
+
+`packaging/windows/DevCentr.nsi` is still the real installer. Ibex's NSIS plugin packs the whole folder and creates no shortcut, uninstaller or registry entries, so `installer.kdl` stays as product metadata with the corrected file list.
+
+Contact:: DevCentr.org — support@devcentr.org

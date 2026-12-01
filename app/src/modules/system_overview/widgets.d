@@ -1,174 +1,124 @@
 module modules.system_overview.widgets;
 
-import dlangui;
+import dui;
+import ui.kit;
+import ui.context;
 import modules.system_overview.tool_manager;
 import modules.system_overview.windows_path_setup;
 import std.conv : to;
 import std.array : join;
+import std.string : toUpper;
 
-class ToolCard : HorizontalLayout {
-    this(ToolStatus tool) {
-        super("tool_card_" ~ tool.name);
-        padding(10).margins(5);
-        styleId = "LIST_ITEM"; // Use a list-item style for selection look if needed
+/// One tool row card.
+Widget ToolCard(ToolStatus tool) @trusted
+{
+    auto initials = tool.name.length ? tool.name[0 .. 1].toUpper : "?";
+    auto icon = hintSurface(VStack(Label(initials, LabelStyle.title2)).width(44).height(44).padding(10)
+        .alignItems(AlignItems.Center), tool.isInstalled ? SurfaceRole.badgeAccent : SurfaceRole.muted, false, 8);
+    Widget[] info = [
+        Row(Label(tool.name, LabelStyle.headline),
+            tool.isInstalled ? Badge("Installed", BadgeVariant.accent) : Badge("Not installed", BadgeVariant.outline),
+            tool.onPath ? Badge("On PATH", BadgeVariant.secondary) : Badge("Not on PATH", BadgeVariant.destructive)),
+        Muted("Location: " ~ (tool.isInstalled ? tool.installLocation : "Not installed"), contentWidth() - 140),
+    ];
+    if (tool.onPath && tool.pathVariables.length > 0)
+        info ~= Label("Recorded in: " ~ tool.pathVariables.join(", "), LabelStyle.tertiary);
+    if (tool.techStacks.length > 1)
+        info ~= Label("Stacks: " ~ tool.techStacks.join(" \u2022 "), LabelStyle.tertiary);
+    return Card(HStack(icon, VStack(info).spacing(4).flexGrow(1).alignItems(AlignItems.Stretch))
+        .spacing(12).alignItems(AlignItems.Start).width(Length.percent(100)));
+}
 
-        // Icon area
-        auto iconContainer = new VerticalLayout();
-        iconContainer.minWidth(200).minHeight(200).maxWidth(200).maxHeight(200);
-        iconContainer.padding(20).backgroundColor(0x333333); // Fixed size background
+/// Windows Explorer PATH status (probe runs in the background).
+class WindowsPathHealthBanner
+{
+    void delegate() onOpenHelpers;
+    bool loaded, loading;
+    WindowsPathSetupStatus status;
 
-        auto icon = new ImageWidget(null, tool.icon);
-        icon.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-        iconContainer.addChild(icon);
-        addChild(iconContainer);
+    this(void delegate() onOpenHelpers = null)
+    {
+        this.onOpenHelpers = onOpenHelpers;
+        rescan();
+    }
 
-        // Info area
-        auto info = new VerticalLayout();
-        info.padding(10).layoutWidth(FILL_PARENT);
+    void rescan()
+    {
+        if (loading)
+            return;
+        loading = true;
+        WindowsPathSetupStatus st;
+        runAsync("windows-path-probe", () { st = probeWindowsPathSetup(); }, (string err) {
+            loading = false;
+            loaded = err.length == 0;
+            if (loaded)
+                status = st;
+        });
+    }
 
-        auto name = new TextWidget(null, to!dstring(tool.name));
-        name.fontSize(16).fontWeight(800).textColor(0x007AFF);
-        info.addChild(name);
-
-        auto loc = new TextWidget(null, to!dstring("Location: " ~ (tool.isInstalled ? tool.installLocation : "Not installed")));
-        loc.fontSize(10).textColor(0xAAAAAA);
-        info.addChild(loc);
-
-        auto pathInfo = new TextWidget(null, to!dstring("PATH Status: " ~ (tool.onPath ? "On PATH" : "Not on PATH")));
-        pathInfo.fontSize(10).textColor(tool.onPath ? 0x00FF00 : 0xFF0000);
-        info.addChild(pathInfo);
-
-        if (tool.onPath && tool.pathVariables.length > 0) {
-            auto pathVars = new TextWidget(null, to!dstring("Recorded in: " ~ tool.pathVariables.join(", ")));
-            pathVars.fontSize(9).textColor(0x888888);
-            info.addChild(pathVars);
+    Widget build() @trusted
+    {
+        BadgeVariant v = BadgeVariant.destructive;
+        if (loaded)
+        {
+            if (status.state == WindowsPathSetupStepState.active || status.state == WindowsPathSetupStepState.healthyNotNeeded)
+                v = BadgeVariant.accent;
+            else if (status.state == WindowsPathSetupStepState.elevationDeferred
+                || status.state == WindowsPathSetupStepState.installedInactive)
+                v = BadgeVariant.outline;
         }
-
-        // Tech stacks (other than the parent one)
-        if (tool.techStacks.length > 1) {
-            auto stacksLayout = new HorizontalLayout();
-            stacksLayout.padding(2);
-            auto stacksLabel = new TextWidget(null, to!dstring("Stacks: " ~ tool.techStacks.join(" \u2022 ")));
-            stacksLabel.fontSize(9).textColor(0x666666);
-            stacksLayout.addChild(stacksLabel);
-            info.addChild(stacksLayout);
-        }
-
-        addChild(info);
+        Widget[] kids = [Row(Label("Windows Explorer PATH Status", LabelStyle.headline),
+            loaded ? Badge(status.badgeLabel, v) : Badge(loading ? "Scanning…" : "Unknown", BadgeVariant.secondary))];
+        if (loaded)
+            foreach (w; status.warnings)
+                kids ~= Muted("[" ~ w.severity ~ "] " ~ w.title ~ " — " ~ w.action, contentWidth() - 40);
+        Act[] acts;
+        if (onOpenHelpers !is null)
+            acts ~= Act("Audit in Helpers", () @trusted { onOpenHelpers(); });
+        acts ~= Act("Rescan", () @trusted { rescan(); uiRebuild(); }, ButtonVariant.secondary, loading);
+        kids ~= Actions(acts);
+        return Card(kids);
     }
 }
 
-class ToolCategoryExpander : VerticalLayout {
-    VerticalLayout _content;
-    bool _expanded = true;
+/// Installed tools grouped by category, plus the Windows PATH banner.
+class ToolStatusDashboard
+{
+    ToolManager mgr;
+    bool installedOnly;
+    bool[string] collapsed;
+    WindowsPathHealthBanner pathBanner;
 
-    this(string title, ToolStatus[] tools) {
-        super();
-        layoutWidth(FILL_PARENT);
-
-        auto header = new ImageTextButton(null, "arrow_down", to!dstring(title));
-        header.layoutWidth(FILL_PARENT).padding(5).backgroundColor(0x222222);
-        addChild(header);
-
-        _content = new VerticalLayout();
-        _content.layoutWidth(FILL_PARENT).padding(5);
-        foreach(tool; tools) {
-            _content.addChild(new ToolCard(tool));
-        }
-        addChild(_content);
-
-        header.click = delegate(Widget w) {
-            _expanded = !_expanded;
-            _content.visibility = _expanded ? Visibility.Visible : Visibility.Gone;
-            (cast(ImageWidget)header.childById("icon")).drawableId = _expanded ? "arrow_down" : "arrow_right";
-            return true;
-        };
-    }
-}
-
-class WindowsPathHealthBanner : VerticalLayout {
-    TextWidget _statusText;
-
-    this(void delegate() onOpenHelpers = null) {
-        super("windows_path_health_banner");
-        layoutWidth(FILL_PARENT);
-        padding(12).margins(5).backgroundColor(0x1E242C);
-
-        auto headerRow = new HorizontalLayout();
-        headerRow.layoutWidth(FILL_PARENT);
-
-        auto title = new TextWidget(null, "Windows Explorer PATH Status"d);
-        title.fontSize(13).fontWeight(700).textColor(0xEEF1F5);
-        headerRow.addChild(title);
-
-        _statusText = new TextWidget(null, ""d);
-        _statusText.fontSize(11).padding(Rect(12, 0, 0, 0));
-        headerRow.addChild(_statusText);
-
-        addChild(headerRow);
-
-        auto warnBox = new VerticalLayout("windows_path_warnings");
-        warnBox.layoutWidth(FILL_PARENT).padding(Rect(0, 6, 0, 6));
-        addChild(warnBox);
-
-        auto btnRow = new HorizontalLayout();
-        if (onOpenHelpers !is null) {
-            auto openHelpersBtn = new Button("btn_open_helpers", "Audit in Helpers"d);
-            openHelpersBtn.click = delegate(Widget w) {
-                onOpenHelpers();
-                return true;
-            };
-            btnRow.addChild(openHelpersBtn);
-        }
-
-        auto refreshBtn = new Button("btn_refresh_path_fix", "Rescan"d);
-        refreshBtn.click = delegate(Widget w) {
-            refreshView(warnBox);
-            return true;
-        };
-        btnRow.addChild(refreshBtn);
-        addChild(btnRow);
-
-        refreshView(warnBox);
+    this(ToolManager mgr, bool installedOnly, void delegate() onOpenHelpers = null)
+    {
+        this.mgr = mgr;
+        this.installedOnly = installedOnly;
+        version (Windows)
+            pathBanner = new WindowsPathHealthBanner(onOpenHelpers);
     }
 
-    private void refreshView(VerticalLayout warnBox) {
-        auto st = probeWindowsPathSetup();
-        _statusText.text = to!dstring(st.badgeLabel);
-        if (st.state == WindowsPathSetupStepState.active || st.state == WindowsPathSetupStepState.healthyNotNeeded)
-            _statusText.textColor(0x34C38F);
-        else if (st.state == WindowsPathSetupStepState.elevationDeferred || st.state == WindowsPathSetupStepState.installedInactive)
-            _statusText.textColor(0xE59A38);
-        else
-            _statusText.textColor(0xE85D5D);
-
-        warnBox.removeAllChildren();
-        foreach (w; st.warnings) {
-            auto line = new TextWidget(null, to!dstring("[" ~ w.severity ~ "] " ~ w.title ~ " — " ~ w.action));
-            line.fontSize(10);
-            line.textColor(w.severity == "critical" ? 0xE85D5D : (w.severity == "warning" ? 0xE59A38 : 0x9AA7B8));
-            warnBox.addChild(line);
-        }
-    }
-}
-
-class ToolStatusDashboard : ScrollWidget {
-    this(ToolManager mgr, bool installedOnly, void delegate() onOpenHelpers = null) {
-        super();
-        layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-
-        auto content = new VerticalLayout();
-        content.layoutWidth(FILL_PARENT);
-
-        version (Windows) {
-            content.addChild(new WindowsPathHealthBanner(onOpenHelpers));
-        }
-
+    Widget build() @trusted
+    {
+        Widget[] kids;
+        if (pathBanner !is null)
+            kids ~= pathBanner.build();
         auto groups = mgr.getGroupedTools(installedOnly);
-        foreach(group; groups) {
-            content.addChild(new ToolCategoryExpander(group.name, group.tools));
+        if (!groups.length)
+            kids ~= Muted("No tools detected yet.");
+        foreach (group; groups)
+        {
+            const name = group.name;
+            const isCollapsed = collapsed.get(name, false);
+            kids ~= StyledButton((isCollapsed ? "▸ " : "▾ ") ~ name ~ " (" ~ to!string(group.tools.length) ~ ")",
+                ButtonVariant.plain, () @trusted { collapsed[name] = !collapsed.get(name, false); uiRebuild(); });
+            if (!isCollapsed)
+            {
+                Widget[] cards;
+                foreach (tool; group.tools)
+                    cards ~= ToolCard(tool);
+                kids ~= LongCol(cards, 8);
+            }
         }
-
-        contentWidget = content;
+        return LongCol(kids, 10);
     }
 }

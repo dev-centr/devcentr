@@ -37,7 +37,7 @@ EditorProfile[] detectInstalledEditors()
     foreach(profile; KNOWN_VSCODE_FORKS)
     {
         try {
-            auto result = execute([cmd, profile.executableName]);
+            auto result = execute([cmd, profile.executableName], null, Config.suppressConsole);
             if (result.status == 0 && result.output.length > 0)
             {
                 installed ~= profile;
@@ -53,7 +53,7 @@ EditorProfile[] detectInstalledEditors()
 void openPathWithEditor(EditorProfile editor, string targetPath)
 {
     try {
-        spawnProcess([editor.executableName, targetPath]);
+        spawnProcess([editor.executableName, targetPath], null, Config.suppressConsole);
     } catch (Exception e) {
         import std.stdio;
         writeln("Failed to cleanly spawn external editor: ", e.msg);

@@ -14,18 +14,16 @@ contentTypes {
             id "centrmark"
             label "CentrMark"
             role "Dev-Centr prose markup with a stable directive AST"
-            description """
-            Prefer CentrMark for new Dev-Centr technical docs when a CentrMark toolchain is available.
-            Void, block, and inline directives replace HTML hacks and MDX/JS injection.
-            """
+            description `Prefer CentrMark for new Dev-Centr technical docs when a CentrMark toolchain is available.
+Void, block, and inline directives replace HTML hacks and MDX/JS injection.`
             extension ".cmk"
             suggestedName "README"
-            template """# Overview
+            template `# Overview
 
 Welcome.
 
 :: toc
-"""
+`
             inventedYear 2025
             lastUpdated "2026"
             homepage "https://github.com/dev-centr/centrmark"
@@ -38,20 +36,18 @@ Welcome.
             id "asciidoc"
             label "AsciiDoc"
             role "Antora and published docs today"
-            description """
-            Use AsciiDoc when you need Antora component pages, xrefs, and the org’s existing docs pipeline.
-            Official language definition today is the Asciidoctor-hosted AsciiDoc Language Documentation
-            (https://docs.asciidoctor.org/asciidoc/latest/) — there is no ratified Eclipse Language Spec yet;
-            the Eclipse AsciiDoc Language project (gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang)
-            is drafting a formal specification from that contribution. Until ratification, Asciidoctor defines the language.
-            """
+            description `Use AsciiDoc when you need Antora component pages, xrefs, and the org’s existing docs pipeline.
+Official language definition today is the Asciidoctor-hosted AsciiDoc Language Documentation
+(https://docs.asciidoctor.org/asciidoc/latest/) — there is no ratified Eclipse Language Spec yet;
+the Eclipse AsciiDoc Language project (gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang)
+is drafting a formal specification from that contribution. Until ratification, Asciidoctor defines the language.`
             extension ".adoc"
             suggestedName "README"
-            template """= Title
+            template `= Title
 :description: Short summary.
 
 Opening paragraph.
-"""
+`
             inventedYear 2002
             lastUpdated "2026"
             homepage "https://asciidoc.org/"
@@ -65,15 +61,13 @@ Opening paragraph.
             id "markdown"
             label "Markdown"
             role "Interoperable plain prose"
-            description """
-            Maximum forge interop (GitHub README, CommonMark/GFM). Weak standardized story for tabs/TOC/admonitions.
-            """
+            description `Maximum forge interop (GitHub README, CommonMark/GFM). Weak standardized story for tabs/TOC/admonitions.`
             extension ".md"
             suggestedName "README"
-            template """# Title
+            template `# Title
 
 Opening paragraph.
-"""
+`
             inventedYear 2004
             lastUpdated "2019"
             homepage "https://commonmark.org/"
@@ -87,9 +81,7 @@ Opening paragraph.
             id "mdx"
             label "MDX"
             role "React docs pipelines only"
-            description """
-            Use only when the docs site is a React/MDX pipeline and you intentionally embed JSX.
-            """
+            description `Use only when the docs site is a React/MDX pipeline and you intentionally embed JSX.`
             extension ".mdx"
             suggestedName "page"
             inventedYear 2018
@@ -105,9 +97,7 @@ Opening paragraph.
             id "djot"
             label "Djot"
             role "Principled lightweight markup (Pandoc lineage)"
-            description """
-            John MacFarlane’s Djot aims for an unambiguous lightweight markup with a clear AST—useful when Markdown ambiguity hurts.
-            """
+            description `John MacFarlane’s Djot aims for an unambiguous lightweight markup with a clear AST—useful when Markdown ambiguity hurts.`
             extension ".dj"
             suggestedName "README"
             inventedYear 2022
@@ -123,9 +113,7 @@ Opening paragraph.
             id "rst"
             label "reStructuredText"
             role "Sphinx / Python docs ecosystem"
-            description """
-            Prefer when the project already publishes with Sphinx. Heavier than Markdown; strong cross-refs in Python land.
-            """
+            description `Prefer when the project already publishes with Sphinx. Heavier than Markdown; strong cross-refs in Python land.`
             extension ".rst"
             suggestedName "README"
             inventedYear 2002
@@ -141,9 +129,7 @@ Opening paragraph.
             id "orgmode"
             label "Org Mode"
             role "Emacs literate notes and agendas"
-            description """
-            Prefer inside Emacs/Org workflows. Not a general forge README default.
-            """
+            description `Prefer inside Emacs/Org workflows. Not a general forge README default.`
             extension ".org"
             suggestedName "notes"
             inventedYear 2003
@@ -159,9 +145,7 @@ Opening paragraph.
             id "typst"
             label "Typst"
             role "Modern typesetting for papers and polished docs"
-            description """
-            LaTeX-like output with a friendlier scripting story. Prefer for papers/handouts; not a GitHub README default.
-            """
+            description `LaTeX-like output with a friendlier scripting story. Prefer for papers/handouts; not a GitHub README default.`
             extension ".typ"
             suggestedName "doc"
             inventedYear 2023
@@ -197,16 +181,14 @@ Opening paragraph.
             id "sdlang"
             label "SDLang"
             role "DevCentr-owned human config (default in-stack)"
-            description """
-            Prefer .sdl for catalogs and settings DevCentr parses with sdlang-d. Do not migrate those files to KDL or XDL without a deliberate stack change. KDL is for greenfield outside this parser surface.
-            """
+            description `Prefer .sdl for catalogs and settings DevCentr parses with sdlang-d. Do not migrate those files to KDL or XDL without a deliberate stack change. KDL is for greenfield outside this parser surface.`
             extension ".sdl"
             suggestedName "config"
-            template """// Project settings
+            template `// Project settings
 settings {
     // key "value"
 }
-"""
+`
             inventedYear 2005
             lastUpdated "2017"
             homepage "https://sdlang.org/"
@@ -220,16 +202,14 @@ settings {
             id "kdl"
             label "KDL"
             role "Greenfield / cross-language node documents"
-            description """
-            Modern successor to SDLang: strict grammar, /- comments, (type) annotations. Prefer for new configs not loaded by DevCentr’s sdlang-d stack. D: dlang-supplemental/kdl-d (DUB package kdl). Not a drop-in replace for existing .sdl catalogs.
-            """
+            description `Modern successor to SDLang: strict grammar, /- comments, (type) annotations. Prefer for new configs not loaded by DevCentr’s sdlang-d stack. D: dlang-supplemental/kdl-d (DUB package kdl). Not a drop-in replace for existing .sdl catalogs.`
             extension ".kdl"
             suggestedName "config"
-            template """// Project settings
+            template `// Project settings
 settings {
     // key "value"
 }
-"""
+`
             inventedYear 2021
             lastUpdated "2024-12"
             homepage "https://kdl.dev/"
@@ -243,9 +223,7 @@ settings {
             id "xdl"
             label "Extended SDL (XDL)"
             role "Unfinished SDLang extension — do not adopt"
-            description """
-            XDL in newsdlang is not a Dev-Centr path: specs unfinished, implementation immature, KDL compatibility dropped. Prefer classic SDLang in-stack or KDL out-of-stack.
-            """
+            description `XDL in newsdlang is not a Dev-Centr path: specs unfinished, implementation immature, KDL compatibility dropped. Prefer classic SDLang in-stack or KDL out-of-stack.`
             extension ".xdl"
             suggestedName "config"
             inventedYear 2024
@@ -592,12 +570,12 @@ settings {
             repo "https://github.com/dlang/dmd"
             vitality "mature"
             creatable true
-            template """module app;
+            template `module app;
 
 void main()
 {
 }
-"""
+`
             description "Stub .d module for D projects."
         }
         type {
@@ -613,8 +591,8 @@ void main()
             spec "https://www.typescriptlang.org/docs/handbook/intro.html"
             vitality "current"
             creatable true
-            template """export {};
-"""
+            template `export {};
+`
             description "Stub .ts file for TypeScript/Node projects."
         }
         type {
@@ -643,13 +621,13 @@ void main()
             repo "https://github.com/python/cpython"
             vitality "mature"
             creatable true
-            template """def main() -> None:
+            template `def main() -> None:
     pass
 
 
 if __name__ == "__main__":
     main()
-"""
+`
             description "Stub .py file for Python projects."
         }
         type {
@@ -664,8 +642,8 @@ if __name__ == "__main__":
             repo "https://github.com/rust-lang/rust"
             vitality "current"
             creatable true
-            template """fn main() {}
-"""
+            template `fn main() {}
+`
             description "Stub .rs file."
         }
         type {
@@ -680,10 +658,10 @@ if __name__ == "__main__":
             repo "https://github.com/golang/go"
             vitality "mature"
             creatable true
-            template """package main
+            template `package main
 
 func main() {}
-"""
+`
             description "Stub .go file."
         }
         type {
@@ -697,8 +675,8 @@ func main() {}
             homepage "https://www.open-std.org/jtc1/sc22/wg14/"
             vitality "mature"
             creatable true
-            template """int main(void) { return 0; }
-"""
+            template `int main(void) { return 0; }
+`
             description "Stub .c file."
         }
         type {
@@ -712,8 +690,8 @@ func main() {}
             homepage "https://isocpp.org/"
             vitality "mature"
             creatable true
-            template """int main() { return 0; }
-"""
+            template `int main() { return 0; }
+`
             description "Stub .cpp file."
         }
         type {
@@ -728,11 +706,11 @@ func main() {}
             ecosystem "general" "jvm" "java"
             vitality "mature"
             creatable true
-            template """public class Main {
+            template `public class Main {
     public static void main(String[] args) {
     }
 }
-"""
+`
             description "Stub .java file."
         }
         type {
@@ -747,8 +725,8 @@ func main() {}
             ecosystem "general" "dotnet"
             vitality "mature"
             creatable true
-            template """Console.WriteLine("Hello");
-"""
+            template `Console.WriteLine("Hello");
+`
             description "Stub .cs file."
         }
     }
@@ -808,14 +786,12 @@ func main() {}
             id "installer-project"
             label "Installer Project"
             role "Ibex KDL project"
-            description """
-            Creates installer.kdl for Ibex (https://github.com/dev-centr/easy-installer).
-            Build with plugins (portable-zip, nsis, inno, msi, msix, appimage).
-            Prefer running: ibex new-project .
-            """
+            description `Creates installer.kdl for Ibex (https://github.com/dev-centr/easy-installer).
+Build with plugins (portable-zip, nsis, inno, msi, msix, appimage).
+Prefer running: ibex new-project .`
             extension ".kdl"
             suggestedName "installer"
-            template """installer {
+            template `installer {
     name "MyApp"
     version "1.0.0"
     id "com.example.myapp"
@@ -827,7 +803,7 @@ func main() {}
         file "*"
     }
 }
-"""
+`
             inventedYear 2026
             lastUpdated "2026"
             homepage "https://github.com/dev-centr/easy-installer"
@@ -859,43 +835,173 @@ func main() {}
 
     lineage {
         scope "docs"
-        edge { from "markdown" to "mdx" kind "specializes" note "JSX in docs; React pipelines only." }
-        edge { from "markdown" to "centrmark" kind "evolves" note "Directive AST without pulling JS into prose." }
-        edge { from "markdown" to "djot" kind "evolves" note "Unambiguous lightweight markup from Pandoc’s author." }
-        edge { from "asciidoc" to "centrmark" kind "evolves" note "Keep Antora publishing; migrate authoring over time." }
-        edge { from "rst" to "markdown" kind "dialect" note "Sphinx vs forge-README worlds." }
-        edge { from "markdown" to "typst" kind "specializes" note "Typeset papers; not a README replacement." }
+        edge {
+            from "markdown"
+            to "mdx"
+            kind "specializes"
+            note "JSX in docs; React pipelines only."
+        }
+        edge {
+            from "markdown"
+            to "centrmark"
+            kind "evolves"
+            note "Directive AST without pulling JS into prose."
+        }
+        edge {
+            from "markdown"
+            to "djot"
+            kind "evolves"
+            note "Unambiguous lightweight markup from Pandoc’s author."
+        }
+        edge {
+            from "asciidoc"
+            to "centrmark"
+            kind "evolves"
+            note "Keep Antora publishing; migrate authoring over time."
+        }
+        edge {
+            from "rst"
+            to "markdown"
+            kind "dialect"
+            note "Sphinx vs forge-README worlds."
+        }
+        edge {
+            from "markdown"
+            to "typst"
+            kind "specializes"
+            note "Typeset papers; not a README replacement."
+        }
     }
 
     lineage {
         scope "config"
-        edge { from "json" to "json5" kind "evolves" note "Comments and trailing commas." }
-        edge { from "json" to "sdlang" kind "evolves" note "Human-edited config with native types." }
-        edge { from "sdlang" to "kdl" kind "supersedes" note "Modern successor grammar and /- comments; DevCentr keeps .sdl in-stack." }
-        edge { from "sdlang" to "xdl" kind "specializes" note "Extended SDL attempt; avoid — unfinished, not org policy." }
-        edge { from "json" to "toml" kind "evolves" note "Obvious key-value with typed literals." }
-        edge { from "json" to "yaml" kind "evolves" note "Indentation-driven documents; many footguns." }
-        edge { from "xml" to "json" kind "evolves" note "Lighter interchange for many APIs." }
-        edge { from "ini" to "toml" kind "evolves" note "Richer types and nesting than classic INI." }
-        edge { from "json" to "toon" kind "specializes" note "Token-dense LLM payloads." }
-        edge { from "json" to "cbor" kind "specializes" note "Binary JSON data model." }
-        edge { from "json" to "msgpack" kind "specializes" note "Compact binary maps and arrays." }
-        edge { from "json" to "pkl" kind "specializes" note "Programmable OO config that can emit JSON." }
-        edge { from "json" to "cue" kind "specializes" note "Constrained unification." }
-        edge { from "json" to "capnp" kind "specializes" note "Zero-copy schemaed binary." }
-        edge { from "json" to "flatbuffers" kind "specializes" note "Zero-copy with wide bindings." }
-        edge { from "cue" to "dhall" kind "dialect" note "Sibling non-Turing-complete config languages." }
+        edge {
+            from "json"
+            to "json5"
+            kind "evolves"
+            note "Comments and trailing commas."
+        }
+        edge {
+            from "json"
+            to "sdlang"
+            kind "evolves"
+            note "Human-edited config with native types."
+        }
+        edge {
+            from "sdlang"
+            to "kdl"
+            kind "supersedes"
+            note "Modern successor grammar and /- comments; DevCentr keeps .sdl in-stack."
+        }
+        edge {
+            from "sdlang"
+            to "xdl"
+            kind "specializes"
+            note "Extended SDL attempt; avoid — unfinished, not org policy."
+        }
+        edge {
+            from "json"
+            to "toml"
+            kind "evolves"
+            note "Obvious key-value with typed literals."
+        }
+        edge {
+            from "json"
+            to "yaml"
+            kind "evolves"
+            note "Indentation-driven documents; many footguns."
+        }
+        edge {
+            from "xml"
+            to "json"
+            kind "evolves"
+            note "Lighter interchange for many APIs."
+        }
+        edge {
+            from "ini"
+            to "toml"
+            kind "evolves"
+            note "Richer types and nesting than classic INI."
+        }
+        edge {
+            from "json"
+            to "toon"
+            kind "specializes"
+            note "Token-dense LLM payloads."
+        }
+        edge {
+            from "json"
+            to "cbor"
+            kind "specializes"
+            note "Binary JSON data model."
+        }
+        edge {
+            from "json"
+            to "msgpack"
+            kind "specializes"
+            note "Compact binary maps and arrays."
+        }
+        edge {
+            from "json"
+            to "pkl"
+            kind "specializes"
+            note "Programmable OO config that can emit JSON."
+        }
+        edge {
+            from "json"
+            to "cue"
+            kind "specializes"
+            note "Constrained unification."
+        }
+        edge {
+            from "json"
+            to "capnp"
+            kind "specializes"
+            note "Zero-copy schemaed binary."
+        }
+        edge {
+            from "json"
+            to "flatbuffers"
+            kind "specializes"
+            note "Zero-copy with wide bindings."
+        }
+        edge {
+            from "cue"
+            to "dhall"
+            kind "dialect"
+            note "Sibling non-Turing-complete config languages."
+        }
     }
 
     lineage {
         scope "schema"
-        edge { from "json-schema" to "openapi" kind "specializes" note "HTTP APIs on a JSON Schema-shaped foundation." }
-        edge { from "protobuf" to "avro" kind "dialect" note "Sibling IDL/binary schema ecosystems." }
+        edge {
+            from "json-schema"
+            to "openapi"
+            kind "specializes"
+            note "HTTP APIs on a JSON Schema-shaped foundation."
+        }
+        edge {
+            from "protobuf"
+            to "avro"
+            kind "dialect"
+            note "Sibling IDL/binary schema ecosystems."
+        }
     }
 
     lineage {
         scope "data"
-        edge { from "csv" to "tsv" kind "dialect" note "Same tabular idea; different delimiter." }
-        edge { from "csv" to "jsonl" kind "specializes" note "One JSON object per line for streams." }
+        edge {
+            from "csv"
+            to "tsv"
+            kind "dialect"
+            note "Same tabular idea; different delimiter."
+        }
+        edge {
+            from "csv"
+            to "jsonl"
+            kind "specializes"
+            note "One JSON object per line for streams."
+        }
     }
 }

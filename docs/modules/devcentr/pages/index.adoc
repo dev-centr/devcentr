@@ -1,12 +1,12 @@
-= DevCentr
+= DevCentr Vibrato
 
-Welcome to the DevCentr documentation.
+Welcome to the DevCentr Vibrato documentation.
 
 == Overview
 
-This site documents the **DevCentr** app (developer tooling, workflows, and project management), the **Dev Center Knowledge Base** (practices and reference material), and related **publishing** and **contribution** guides. Use the links below to jump to a section or start with the Knowledge Base for onboarding and how-tos.
+This site documents **DevCentr Vibrato** (short: **Vibrato**), the desktop app for developer tooling, workflows, and project management, alongside the **Dev Center Knowledge Base** (practices and reference material) and related **publishing** and **contribution** guides. Use the links below to jump to a section or start with the Knowledge Base for onboarding and how-tos.
 
-DevCentr is a developer tooling application that provides:
+DevCentr Vibrato is a developer tooling application that provides:
 
 * Developer tool setup
 * Environment management

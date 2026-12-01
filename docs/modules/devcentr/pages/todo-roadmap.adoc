@@ -62,7 +62,7 @@ This page is the **task-level** TODO and roadmap for the DevCentr app and its do
 ** [ ] DevCentr GUI player: open `.cmk`, run steps, weave sidecar output (do not rewrite source).
 ** [ ] Discover/play Scriptbooks from docs and project templates.
 * [ ] **Fonts / Appearance**
-** [x] Five OS-font radios + editable preview + Scriptbook install (Cascadia Mono default, JetBrains Mono, Fira Code, Iosevka, GitHub Monaspace). Ligature demo line is preview-only (dlangui cannot apply OpenType ligatures).
+** [x] Five OS-font radios + editable preview + Scriptbook install (Cascadia Mono default, JetBrains Mono, Fira Code, Iosevka, GitHub Monaspace). Ligature demo line is preview-only (the renderer cannot apply OpenType ligatures).
 ** [ ] Optional: Nerd Font as a distinct CLI-glyphs / patch toggle (not another radio).
 ** [ ] Project font lock library (Fontsource packages + OFL in-tree); DevCentr is the first client.
 ** [ ] Clearer UX when Scriptbook is missing; more Windows winget methods in the catalog.

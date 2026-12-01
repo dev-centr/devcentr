@@ -5,7 +5,7 @@ import modules.cli_tools.cache : CliToolsCatalogCache;
 import modules.project_recognizer.profiles_dir : codeHiveRoots;
 import std.file : exists;
 import std.path : absolutePath, buildPath, dirName;
-import std.process : environment, execute, spawnProcess, Pid;
+import std.process : environment, execute, spawnProcess, Pid, Config;
 import std.string : strip;
 
 /// True when `scriptbook` resolves on PATH.
@@ -14,9 +14,9 @@ bool scriptbookOnPath()
     try
     {
         version (Windows)
-            auto r = execute(["where", "scriptbook"]);
+            auto r = execute(["where", "scriptbook"], null, Config.suppressConsole);
         else
-            auto r = execute(["which", "scriptbook"]);
+            auto r = execute(["which", "scriptbook"], null, Config.suppressConsole);
         return r.status == 0 && r.output.strip.length > 0;
     }
     catch (Exception)
@@ -62,9 +62,9 @@ private bool commandOnPath(string name)
     try
     {
         version (Windows)
-            auto r = execute(["where", name]);
+            auto r = execute(["where", name], null, Config.suppressConsole);
         else
-            auto r = execute(["which", name]);
+            auto r = execute(["which", name], null, Config.suppressConsole);
         return r.status == 0 && r.output.strip.length > 0;
     }
     catch (Exception)
@@ -149,7 +149,7 @@ FontInstallLaunch launchFontInstall(string face, string dataRoot)
 
     try
     {
-        auto pid = spawnProcess(args);
+        auto pid = spawnProcess(args, null, Config.suppressConsole);
         return FontInstallLaunch(true,
             "Started Scriptbook install for " ~ normalizeCodeFontFace(face)
             ~ ". Preview refreshes when install finishes.", pid);

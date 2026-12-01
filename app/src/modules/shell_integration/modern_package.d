@@ -7,7 +7,7 @@ import std.array : join;
 import std.conv : to;
 import std.file : exists, mkdirRecurse, thisExePath, copy, write;
 import std.path : buildPath, dirName;
-import std.process : executeShell;
+import std.process : executeShell, Config;
 import std.string : replace, strip;
 
 /// Package family identity from AppxManifest.
@@ -51,7 +51,7 @@ bool isWindows11OrNewer()
 {
     // RtlGetVersion via cmd is awkward; use [Environment]::OSVersion via PowerShell.
     auto r = executeShell(
-        `powershell -NoProfile -Command "[System.Environment]::OSVersion.Version.Build"`);
+        `powershell -NoProfile -Command "[System.Environment]::OSVersion.Version.Build"`, null, Config.suppressConsole);
     if (r.status != 0)
         return false;
     try
@@ -75,7 +75,7 @@ bool modernDllPresent(string assetsRoot)
 bool modernPackageRegistered()
 {
     auto r = executeShell(
-        `powershell -NoProfile -Command "Get-AppxPackage -Name '` ~ sparsePackageName ~ `' | Select-Object -ExpandProperty PackageFullName"`);
+        `powershell -NoProfile -Command "Get-AppxPackage -Name '` ~ sparsePackageName ~ `' | Select-Object -ExpandProperty PackageFullName"`, null, Config.suppressConsole);
     return r.status == 0 && r.output.strip.length > 0;
 }
 
@@ -142,7 +142,7 @@ string installModernExplorerMenu()
         "Add-AppxPackage -Path '" ~ man.replace("'", "''")
             ~ "' -ExternalLocation '" ~ dest.replace("'", "''")
             ~ "' -Register -ErrorAction Stop\n");
-    auto r = executeShell(`powershell -NoProfile -ExecutionPolicy Bypass -File "` ~ script ~ `"`);
+    auto r = executeShell(`powershell -NoProfile -ExecutionPolicy Bypass -File "` ~ script ~ `"`, null, Config.suppressConsole);
     if (r.status != 0)
         return "Modern package register failed:\n" ~ r.output.strip
             ~ "\n(Enable Developer Mode and/or sign the sparse package; see app/shell/README.adoc)";
@@ -154,7 +154,7 @@ string uninstallModernExplorerMenu()
 {
     auto r = executeShell(
         `powershell -NoProfile -Command "Get-AppxPackage -Name '` ~ sparsePackageName
-            ~ `' | Remove-AppxPackage -ErrorAction SilentlyContinue"`);
+            ~ `' | Remove-AppxPackage -ErrorAction SilentlyContinue"`, null, Config.suppressConsole);
     if (r.status != 0 && r.output.strip.length)
         return "Modern package removal: " ~ r.output.strip;
     return "Modern sparse package removed (if it was installed).";

@@ -1,13 +1,11 @@
 module modules.content_create.launch;
 
-import dlangui;
 import modules.content_create.ecosystem_tags : resolveInitialTags;
 import modules.content_create.model : CreateContentOptions;
 import modules.content_create.project_create : showNewProjectDialog;
 import modules.content_create.ui : showNewFileLauncher;
 import std.algorithm : startsWith;
 import std.array : split;
-import std.conv : to;
 import std.string : strip;
 
 struct LaunchArgs
@@ -40,46 +38,36 @@ LaunchArgs parseLaunchArgs(string[] args)
     return la;
 }
 
-/// Host window for specialized create modes (Explorer / CLI).
+/// Window title for a specialized create mode.
+string specializedModeTitle(LaunchArgs la)
+{
+    switch (la.mode)
+    {
+    case "new-project":
+        return "DevCentr Vibrato — New Project";
+    case "emit-ci":
+        return "DevCentr Vibrato — New Installer CI pipeline";
+    case "new-installer":
+        return "DevCentr Vibrato — New Installer Project";
+    case "inplace-path":
+        return "DevCentr Vibrato — Install in-place";
+    default:
+        return "DevCentr Vibrato — New File";
+    }
+}
+
+/// Push the modal for a specialized create mode (Explorer / CLI). The host runs
+/// standalone and closes its window once the last modal is closed.
 void runSpecializedMode(LaunchArgs la)
 {
     import modules.content_create.installer_create : showNewInstallerDialog, runInPlacePath;
 
     if (la.mode == "inplace-path")
-    {
-        // Minimal host for message box
-        auto win = Platform.instance.createWindow("DevCentr — Install in-place"d, null, WindowFlag.Resizable, 480, 200);
-        win.mainWidget = new VerticalLayout();
-        win.show();
-        runInPlacePath(win, la.path);
-        return;
-    }
-
-    auto title = la.mode == "new-project" ? "DevCentr — New Project"
-        : la.mode == "emit-ci" ? "DevCentr — New Installer CI pipeline"
-        : la.mode == "new-installer" ? "DevCentr — New Installer Project"
-        : "DevCentr — New File";
-    auto win = Platform.instance.createWindow(
-        to!dstring(title),
-        null,
-        WindowFlag.Resizable,
-        640, 480);
-    auto root = new VerticalLayout();
-    root.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).padding(20);
-    root.addChild(new TextWidget(null, "DevCentr"d).fontSize(14).fontWeight(800));
-    root.addChild(new TextWidget(null, to!dstring("Path: " ~ la.path)).fontSize(9).textColor(0x888888)
-        .margins(Rect(0, 8, 0, 12)));
-    win.mainWidget = root;
-    win.show();
-
-    if (la.mode == "new-project")
-    {
-        showNewProjectDialog(win, la.path, la.tags);
-    }
+        runInPlacePath(la.path);
+    else if (la.mode == "new-project")
+        showNewProjectDialog(la.path, la.tags);
     else if (la.mode == "new-installer" || la.mode == "emit-ci")
-    {
-        showNewInstallerDialog(win, la.path, la.mode == "emit-ci");
-    }
+        showNewInstallerDialog(la.path, la.mode == "emit-ci");
     else
     {
         CreateContentOptions opts;
@@ -87,6 +75,6 @@ void runSpecializedMode(LaunchArgs la)
         auto inferred = resolveInitialTags(la.path, la.tags);
         opts.initialTags = inferred.tags;
         opts.tagSourceHint = inferred.hint;
-        showNewFileLauncher(win, opts);
+        showNewFileLauncher(opts);
     }
 }

@@ -61,7 +61,7 @@ class GitViewerIndexer
         // Initial pass: get commit hashes and timestamps quickly
         int status;
         auto pipes = pipeProcess(["git", "log", "--pretty=format:%H|%at|%s"],
-            Redirect.stdout | Redirect.stderr, null, Config.none, _repoRoot);
+            Redirect.stdout | Redirect.stderr, null, Config.suppressConsole, _repoRoot);
 
         foreach (line; pipes.stdout.byLine)
         {
@@ -99,7 +99,7 @@ class GitViewerIndexer
             }
 
             auto statsPipes = pipeProcess(["git", "show", "--numstat", "--format=", commit.hash],
-                Redirect.stdout | Redirect.stderr, null, Config.none, _repoRoot);
+                Redirect.stdout | Redirect.stderr, null, Config.suppressConsole, _repoRoot);
 
             foreach (statLine; statsPipes.stdout.byLine)
             {

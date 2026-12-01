@@ -4,7 +4,7 @@ version (Windows):
 
 import std.array : join;
 import std.file : thisExePath;
-import std.process : executeShell;
+import std.process : executeShell, Config;
 import std.string : replace;
 
 private string regQuote(string s)
@@ -14,10 +14,10 @@ private string regQuote(string s)
 
 private string cascadeRoot(string classKey)
 {
-    return `HKCU\Software\Classes\` ~ classKey ~ `\shell\DevCentr`;
+    return `HKCU\Software\Classes\` ~ classKey ~ `\shell\DevCentrVibrato`;
 }
 
-/// Classic cascading DevCentr menu (Win10 / Show more options).
+/// Classic cascading DevCentr Vibrato menu (Win10 / Show more options).
 string installClassicExplorerMenu()
 {
     auto exe = thisExePath();
@@ -30,12 +30,12 @@ string installClassicExplorerMenu()
 
         void run(string cmd)
         {
-            auto r = executeShell(cmd);
+            auto r = executeShell(cmd, null, Config.suppressConsole);
             if (r.status != 0)
                 errors ~= cmd ~ " → " ~ r.output;
         }
 
-        run(`reg add "` ~ root ~ `" /v MUIVerb /d "DevCentr" /f`);
+        run(`reg add "` ~ root ~ `" /v MUIVerb /d "DevCentr Vibrato" /f`);
         run(`reg add "` ~ root ~ `" /v SubCommands /d "" /f`);
         run(`reg add "` ~ root ~ `" /v Icon /d "` ~ regQuote(exe) ~ `" /f`);
 
@@ -65,7 +65,7 @@ string installClassicExplorerMenu()
             ~ `\" --mode=inplace-path --path=` ~ pathArg ~ `" /f`);
 
         auto op = root ~ `\shell\06open`;
-        run(`reg add "` ~ op ~ `" /ve /d "Open folder in DevCentr" /f`);
+        run(`reg add "` ~ op ~ `" /ve /d "Open folder in Vibrato" /f`);
         run(`reg add "` ~ op ~ `\command" /ve /d "\"` ~ regQuote(exe)
             ~ `\" --mode=open --path=` ~ pathArg ~ `" /f`);
     }
@@ -80,9 +80,11 @@ string uninstallClassicExplorerMenu()
     foreach (ck; [`Directory`, `Directory\Background`])
     {
         auto root = cascadeRoot(ck);
-        auto r = executeShell(`reg delete "` ~ root ~ `" /f`);
+        auto r = executeShell(`reg delete "` ~ root ~ `" /f`, null, Config.suppressConsole);
         if (r.status != 0 && r.output.length)
             errors ~= r.output;
+        // Also clean up legacy pre-Vibrato menu key if present.
+        executeShell(`reg delete "HKCU\Software\Classes\` ~ ck ~ `\shell\DevCentr" /f`, null, Config.suppressConsole);
     }
     if (errors.length)
         return "Classic removal messages:\n" ~ errors.join("\n");
@@ -91,6 +93,6 @@ string uninstallClassicExplorerMenu()
 
 bool classicExplorerMenuInstalled()
 {
-    auto r = executeShell(`reg query "HKCU\Software\Classes\Directory\shell\DevCentr" /v MUIVerb`);
+    auto r = executeShell(`reg query "HKCU\Software\Classes\Directory\shell\DevCentrVibrato" /v MUIVerb`, null, Config.suppressConsole);
     return r.status == 0;
 }

@@ -8,8 +8,14 @@ node {
         communityTools "fnm" "nvm" "mise"
         advisory true
     }
-    runtime { id "node"; name "Node.js"; }
-    runtime { id "bun"; name "Bun"; }
+    runtime {
+        id "node"
+        name "Node.js"
+    }
+    runtime {
+        id "bun"
+        name "Bun"
+    }
 
     packageManager {
         id "pnpm"
@@ -47,6 +53,12 @@ node {
         notes "Once and future king of fast, ergonomic node_modules installs. Versions ≤0.3.34 were Apache-2.0; later development is closed-source with paid licenses. Keep in the catalog as inspiration—if Orogene re-open-sources, re-evaluate as a first-class preferred candidate; until then Bun (and pnpm) cover the OSS need."
     }
 
-    framework { id "next"; name "Next.js"; }
-    framework { id "vite"; name "Vite"; }
+    framework {
+        id "next"
+        name "Next.js"
+    }
+    framework {
+        id "vite"
+        name "Vite"
+    }
 }

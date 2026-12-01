@@ -1,265 +1,224 @@
 module modules.repo_tools.repo_init;
 
-import dlangui;
-import dlangui.dialogs.dialog : Dialog, DialogFlag;
+import dui;
+import ui.kit;
+import ui.context;
+import ui.modal;
+import std.algorithm;
+import std.conv;
 import std.file;
 import std.path;
-import std.conv;
+import std.process : execute, Config;
 import std.string;
-import std.algorithm;
 import modules.template_installer.installer;
 import modules.repo_tools.gitignore_template_sources;
-import modules.vcs.git_performance_dialog : showGitPerformanceDialog;
-import std.process : execute;
+import modules.vcs.git_performance_dialog : showGitPerformanceDialog, fsMonitorEnabledGlobally;
 
-/// Flow to initialize a repository with .gitattributes and .gitignore
-void showRepoInitDialog(Window parentWindow, string repoRoot, TemplateInstaller installer)
+private enum whitelistHeader = "# Whitelist strategy\n*\n!.gitignore\n!README.adoc\n!LICENSE\n";
+private enum defaultEditorConfig = "[*]\nend_of_line = lf\ninsert_final_newline = true\n\n[*.bat]\nend_of_line = crlf\n\n[*.cmd]\nend_of_line = crlf\n\n[*.reg]\nend_of_line = crlf\n";
+private immutable string[] fileTabs = [".gitattributes", ".gitignore", ".editorconfig"];
+
+/// Initialize a repository with .gitattributes, .gitignore and .editorconfig.
+private final class RepoInitModal : Modal
 {
-    auto dlg = new Dialog(UIString.fromRaw("Initialize Repository"d), parentWindow,
-        DialogFlag.Popup | DialogFlag.Resizable);
-    dlg.minWidth(700).minHeight(600);
-
-    auto content = new VerticalLayout();
-    content.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT).padding(15);
-
-    // 1. Choose System
-    auto systemLabel = new TextWidget(null, UIString.fromRaw("Select Version Control System"d));
-    systemLabel.fontSize(12).fontWeight(700).margins(Rect(0, 0, 0, 10));
-    content.addChild(systemLabel);
-
-    auto systemRow = new HorizontalLayout();
-    auto rbGit = new RadioButton("git", UIString.fromRaw("Git"d));
-    rbGit.checked = true;
-    systemRow.addChild(rbGit);
-    
-    auto rbHg = new RadioButton("hg", UIString.fromRaw("Mercurial (Coming Soon)"d));
-    rbHg.enabled = false;
-    systemRow.addChild(rbHg);
-    
-    content.addChild(systemRow);
-
-    // 2. Explanation
-    auto explanation = new TextWidget(null, UIString.fromRaw(
-        "This flow will initialize your repository with sane defaults.\n" ~
-        "• .gitattributes: Forces LF line endings and auto-detection of text files.\n" ~
-        "• .gitignore: Uses the 'Whitelist Strategy' (*). This keeps your repo root clean\n" ~
-        "  by ignoring everything by default and only allowing what is explicitly whitelisted."d));
-    explanation.fontSize(9).textColor(0xAAAAAA).margins(Rect(0, 10, 0, 10));
-    content.addChild(explanation);
-
-    // 2.5 Performance Check
-    auto perfRow = new HorizontalLayout();
-    perfRow.layoutWidth(FILL_PARENT).padding(10).backgroundColor(0x1B1B1B).margins(Rect(0, 5, 0, 5));
-    
-    auto res = execute(["git", "config", "--global", "core.fsmonitor"]);
-    bool fsMonitorEnabled = (res.status == 0 && res.output.strip() == "true");
-    
-    auto perfIcon = new TextWidget(null, UIString.fromRaw(fsMonitorEnabled ? "🚀"d : "⚠️"d));
-    perfIcon.fontSize(16).margins(Rect(0, 0, 10, 0));
-    perfRow.addChild(perfIcon);
-    
-    auto perfText = new TextWidget(null, UIString.fromRaw(fsMonitorEnabled ? 
-        "Git performance optimization (FSMonitor) is active on this machine."d : 
-        "Recommended: Git performance optimization is not enabled globally."d));
-    perfText.layoutWidth(FILL_PARENT).fontSize(9).textColor(fsMonitorEnabled ? 0x88CC88 : 0xCCAA66);
-    perfRow.addChild(perfText);
-    
-    auto btnPerf = new Button(null, UIString.fromRaw("Git Global Settings"d));
-    btnPerf.click = delegate(Widget w) {
-        showGitPerformanceDialog(parentWindow);
-        return true;
-    };
-    perfRow.addChild(btnPerf);
-    
-    content.addChild(perfRow);
-
-    // 3. Template Source and Selection
-    auto sourceLabel = new TextWidget(null, UIString.fromRaw("Template Source"d));
-    sourceLabel.fontSize(10).fontWeight(600).margins(Rect(0, 10, 0, 5));
-    content.addChild(sourceLabel);
-
-    auto sourceRow = new HorizontalLayout();
-    auto rbDevCentr = new RadioButton("src_devcentr", UIString.fromRaw("DevCentr (whitelist + ecosystems)"d));
-    rbDevCentr.checked = true;
-    sourceRow.addChild(rbDevCentr);
-    auto rbGitHub = new RadioButton("src_github", UIString.fromRaw("GitHub (github/gitignore)"d));
-    sourceRow.addChild(rbGitHub);
-    content.addChild(sourceRow);
-
-    auto ecoLabel = new TextWidget(null, UIString.fromRaw("Merge Ecosystem Templates"d));
-    ecoLabel.fontSize(10).fontWeight(600).margins(Rect(0, 10, 0, 5));
-
-    auto ecoList = new HorizontalLayout();
-    ecoList.layoutWidth(FILL_PARENT).padding(5);
-
+    string repoRoot;
+    TemplateInstaller installer;
+    string templatesPath;
+    State!size_t vcs;
+    size_t source; /// 0 DevCentr, 1 GitHub
+    size_t tab = 1;
     string[] ecosystems;
-    auto templatesPath = buildPath(installer.cachePath, "repo", "workspaces");
-    if (exists(templatesPath)) {
-        foreach(entry; dirEntries(templatesPath, SpanMode.shallow)) {
-            if (entry.isDir && baseName(entry.name)[0] != '_') {
-                ecosystems ~= baseName(entry.name);
-            }
-        }
-    }
-
-    CheckBox[] ecoCheckboxes;
-    foreach(eco; ecosystems) {
-        auto cb = new CheckBox(to!string(eco), UIString.fromRaw(to!dstring(eco)));
-        ecoList.addChild(cb);
-        ecoCheckboxes ~= cb;
-    }
-
-    auto ecoContainer = new VerticalLayout();
-    ecoContainer.layoutWidth(FILL_PARENT);
-    ecoContainer.addChild(ecoLabel);
-    ecoContainer.addChild(ecoList);
-
-    auto ghLabel = new TextWidget(null, UIString.fromRaw("Select Templates (scroll to see more)"d));
-    ghLabel.fontSize(10).fontWeight(600).margins(Rect(0, 10, 0, 5));
-    auto ghTemplatesLayout = new VerticalLayout();
-    ghTemplatesLayout.layoutWidth(FILL_PARENT).padding(5);
-    auto ghScroll = new ScrollWidget();
-    ghScroll.layoutWidth(FILL_PARENT).layoutHeight(150);
-    ghScroll.contentWidget = ghTemplatesLayout;
-    auto ghContainer = new VerticalLayout();
-    ghContainer.layoutWidth(FILL_PARENT);
-    ghContainer.addChild(ghLabel);
-    ghContainer.addChild(ghScroll);
-    ghContainer.visibility = Visibility.Gone;
-
-    CheckBox[] ghCheckboxes;
+    bool[string] ecoOn;
     GitIgnoreTemplate[] ghTemplates;
-    bool ghPopulated = false;
+    bool[string] ghOn;
+    bool ghLoading, ghLoaded, ghFailed;
+    State!string filter;
+    State!string attrs;
+    State!string ignore;
+    State!string editorConfig;
+    int fsMonitor = -1; /// -1 unknown
 
-    void populateGitHubTemplates() {
-        if (ghPopulated) return;
-        if (!installer.ensureGitHubGitIgnoreCache()) return;
-        ghTemplates = listFromGitHub(installer.githubGitIgnorePath);
-        foreach (t; ghTemplates) {
-            auto cb = new CheckBox(t.id, UIString.fromRaw(to!dstring(t.category ~ ": " ~ t.name)));
-            ghTemplatesLayout.addChild(cb);
-            ghCheckboxes ~= cb;
+    this(string repoRoot, TemplateInstaller installer)
+    {
+        super("Initialize Repository");
+        this.repoRoot = repoRoot;
+        this.installer = installer;
+        attrs = "* text=auto eol=lf\n";
+        ignore = whitelistHeader;
+        editorConfig = defaultEditorConfig;
+        templatesPath = buildPath(installer.cachePath, "repo", "workspaces");
+        try
+            if (exists(templatesPath))
+                foreach (entry; dirEntries(templatesPath, SpanMode.shallow))
+                    if (entry.isDir && baseName(entry.name)[0] != '_')
+                        ecosystems ~= baseName(entry.name);
+        catch (Exception)
+        {
         }
-        ghPopulated = true;
+        ecosystems.sort();
+        bool on;
+        runAsync("fsmonitor-check", () { on = fsMonitorEnabledGlobally(); }, (string err) { fsMonitor = on ? 1 : 0; });
     }
 
-    rbDevCentr.click = delegate(Widget w) {
-        ecoContainer.visibility = Visibility.Visible;
-        ghContainer.visibility = Visibility.Gone;
-        return true;
-    };
-    rbGitHub.click = delegate(Widget w) {
-        ecoContainer.visibility = Visibility.Gone;
-        ghContainer.visibility = Visibility.Visible;
-        populateGitHubTemplates();
-        return true;
-    };
+    private void loadGitHub()
+    {
+        if (ghLoaded || ghLoading)
+            return;
+        ghLoading = true;
+        GitIgnoreTemplate[] list;
+        bool ok;
+        auto inst = installer;
+        runAsync("github-gitignore", () {
+            ok = inst.ensureGitHubGitIgnoreCache();
+            if (ok)
+                list = listFromGitHub(inst.githubGitIgnorePath);
+        }, (string err) {
+            ghLoading = false;
+            ghLoaded = ok && !err.length;
+            ghFailed = !ghLoaded;
+            ghTemplates = list;
+        });
+    }
 
-    content.addChild(ecoContainer);
-    content.addChild(ghContainer);
-
-    // 4. Preview / Edit Area
-    auto tabs = new TabWidget();
-    tabs.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-    
-    auto gitAttributesEdit = new EditBox("gitattributes", UIString.fromRaw("* text=auto eol=lf\n"d));
-    gitAttributesEdit.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-
-    auto gitIgnoreEdit = new EditBox("gitignore", UIString.fromRaw("# Whitelist strategy\n*\n!.gitignore\n!README.adoc\n!LICENSE\n"d));
-    gitIgnoreEdit.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-
-    string defaultEditorConfig = "[*]\nend_of_line = lf\ninsert_final_newline = true\n\n[*.bat]\nend_of_line = crlf\n\n[*.cmd]\nend_of_line = crlf\n\n[*.reg]\nend_of_line = crlf\n";
-    auto editorConfigEdit = new EditBox("editorconfig", UIString.fromRaw(to!dstring(defaultEditorConfig)));
-    editorConfigEdit.layoutWidth(FILL_PARENT).layoutHeight(FILL_PARENT);
-
-    tabs.addTab(gitAttributesEdit, ".gitattributes"d);
-    tabs.addTab(gitIgnoreEdit, ".gitignore"d);
-    tabs.addTab(editorConfigEdit, ".editorconfig"d);
-    content.addChild(tabs);
-
-    // Update button to merge templates
-    auto btnUpdatePreview = new Button(null, UIString.fromRaw("Refresh from Templates"d));
-    btnUpdatePreview.click = delegate(Widget w) {
-        string mergedIgnore;
-        if (rbDevCentr.checked) {
-            mergedIgnore = "# Whitelist strategy\n*\n!.gitignore\n!README.adoc\n!LICENSE\n\n";
-            auto commonIgnore = buildPath(templatesPath, "_common", ".gitignore");
-            if (exists(commonIgnore)) {
-                mergedIgnore ~= "# From _common\n" ~ readText(commonIgnore) ~ "\n";
-            }
-            foreach(cb; ecoCheckboxes) {
-                if (cb.checked) {
-                    auto ecoIgnore = buildPath(templatesPath, to!string(cb.id), ".gitignore");
-                    if (exists(ecoIgnore)) {
-                        mergedIgnore ~= "# From " ~ to!string(cb.id) ~ "\n" ~ readText(ecoIgnore) ~ "\n";
-                    }
+    private void refreshFromTemplates()
+    {
+        string merged;
+        if (source == 0)
+        {
+            merged = whitelistHeader ~ "\n";
+            auto common = buildPath(templatesPath, "_common", ".gitignore");
+            if (exists(common))
+                merged ~= "# From _common\n" ~ readText(common) ~ "\n";
+            foreach (eco; ecosystems)
+                if (ecoOn.get(eco, false))
+                {
+                    auto p = buildPath(templatesPath, eco, ".gitignore");
+                    if (exists(p))
+                        merged ~= "# From " ~ eco ~ "\n" ~ readText(p) ~ "\n";
                 }
+        }
+        else
+        {
+            if (!ghLoaded)
+            {
+                uiMessage("GitHub Templates", "Could not fetch github/gitignore. Check network or try again.");
+                return;
             }
-        } else if (rbGitHub.checked) {
-            populateGitHubTemplates();
-            if (!installer.ensureGitHubGitIgnoreCache()) {
-                parentWindow.showMessageBox(UIString.fromRaw("GitHub Templates"d), UIString.fromRaw("Could not fetch github/gitignore. Check network or try again."d));
-                return true;
-            }
-            mergedIgnore = "# From github/gitignore\n\n";
-            foreach(i, cb; ghCheckboxes) {
-                if (i < ghTemplates.length && cb.checked) {
-                    auto t = ghTemplates[i];
-                    auto tmplContent = readTemplateContent(t.path);
-                    if (tmplContent.length > 0) {
-                        mergedIgnore ~= "# From " ~ t.name ~ " (" ~ t.category ~ ")\n" ~ tmplContent ~ "\n";
-                    }
+            merged = "# From github/gitignore\n\n";
+            foreach (t; ghTemplates)
+                if (ghOn.get(t.id, false))
+                {
+                    auto c = readTemplateContent(t.path);
+                    if (c.length)
+                        merged ~= "# From " ~ t.name ~ " (" ~ t.category ~ ")\n" ~ c ~ "\n";
                 }
+            if (merged == "# From github/gitignore\n\n")
+                merged = whitelistHeader ~ "\n# Select GitHub templates above and click Refresh.";
+        }
+        ignore = merged;
+        tab = 1;
+        uiRebuild();
+    }
+
+    private void initialize()
+    {
+        try
+        {
+            if (!exists(repoRoot))
+                mkdirRecurse(repoRoot);
+            write(buildPath(repoRoot, ".gitattributes"), attrs.value);
+            write(buildPath(repoRoot, ".gitignore"), ignore.value);
+            write(buildPath(repoRoot, ".editorconfig"), editorConfig.value);
+            if (!exists(buildPath(repoRoot, ".git")))
+                execute(["git", "init", repoRoot], null, Config.suppressConsole);
+            closeModal(this);
+            uiMessage("Success", "Repository initialized successfully.");
+        }
+        catch (Exception e)
+            uiMessage("Error", "Failed to initialize: " ~ e.msg);
+    }
+
+    override Widget[] actions() @trusted
+    {
+        return [PrimaryBtn("Initialize", () @trusted { initialize(); })];
+    }
+
+    override Widget build() @trusted
+    {
+        Widget[] k = [
+            Label("Version control system", LabelStyle.headline),
+            RadioGroup(cast(const(char)[][])["Git", "Mercurial (coming soon)"], vcs),
+        ];
+        if (vcs.value != 0)
+            vcs = 0;
+        k ~= Para("This flow initializes your repository with sane defaults.\n"
+            ~ "• .gitattributes: Forces LF line endings and auto-detection of text files.\n"
+            ~ "• .gitignore: Uses the 'Whitelist Strategy' (*). This keeps your repo root clean by ignoring everything by default and only allowing what is explicitly whitelisted.",
+            LabelStyle.secondary);
+        k ~= fsMonitor < 0 ? Muted("Checking Git performance settings…")
+            : Card(HStack(Label(fsMonitor ? "🚀" : "⚠", LabelStyle.title3),
+                Label(fsMonitor ? "Git performance optimization (FSMonitor) is active on this machine."
+                    : "Recommended: Git performance optimization is not enabled globally.").flexGrow(1),
+                Btn("Git Global Settings", () @trusted { showGitPerformanceDialog(); }))
+                .spacing(8).alignItems(AlignItems.Center).width(Length.percent(100)));
+
+        k ~= Label("Template source", LabelStyle.headline);
+        k ~= Chips(cast(const(char)[][])["DevCentr (whitelist + ecosystems)", "GitHub (github/gitignore)"], source,
+            (size_t i) @trusted {
+                source = i;
+                if (i == 1)
+                    loadGitHub();
+                uiRebuild();
+            });
+        if (source == 0)
+        {
+            k ~= Label("Merge ecosystem templates", LabelStyle.headline);
+            if (!ecosystems.length)
+                k ~= Muted("No DevCentr templates cached yet (" ~ templatesPath ~ ").");
+            Widget[] boxes;
+            const(char)[][] labels;
+            foreach (eco; ecosystems)
+            {
+                const e = eco;
+                boxes ~= Toggle(eco, ecoOn.get(eco, false), (bool on) @trusted { ecoOn[e] = on; uiRebuild(); });
+                labels ~= eco ~ "      ";
             }
-            if (mergedIgnore == "# From github/gitignore\n\n") {
-                mergedIgnore = "# Whitelist strategy\n*\n!.gitignore\n!README.adoc\n!LICENSE\n\n# Select GitHub templates above and click Refresh.";
+            if (boxes.length)
+                k ~= ButtonWrap(boxes, labels);
+        }
+        else
+        {
+            k ~= Label("Select templates", LabelStyle.headline);
+            if (ghLoading)
+                k ~= Muted("Fetching github/gitignore…");
+            else if (ghFailed)
+                k ~= Alert("GitHub templates unavailable", "Could not fetch github/gitignore. Check network or try again.", AlertVariant.warning);
+            else
+            {
+                k ~= Field(&filter, "Filter templates");
+                Widget[] rows;
+                const f = filter.value.toLower;
+                foreach (t; ghTemplates)
+                {
+                    if (f.length && !(t.name.toLower.canFind(f) || t.category.toLower.canFind(f)) && !ghOn.get(t.id, false))
+                        continue;
+                    const id = t.id;
+                    rows ~= Toggle(t.category ~ ": " ~ t.name, ghOn.get(t.id, false), (bool on) @trusted { ghOn[id] = on; uiRebuild(); });
+                }
+                k ~= ScrollBox("repo-init-gh", 180, LongCol(rows, 2));
             }
         }
-        gitIgnoreEdit.text = UIString.fromRaw(to!dstring(mergedIgnore));
-        return true;
-    };
-    content.addChild(btnUpdatePreview);
+        k ~= Row(Btn("Refresh from Templates", () @trusted { refreshFromTemplates(); }));
+        k ~= Chips(cast(const(char)[][]) fileTabs, tab, (size_t i) @trusted { tab = i; uiRebuild(); });
+        k ~= MultiField(tab == 0 ? &attrs : tab == 1 ? &ignore : &editorConfig, 260);
+        k ~= Muted("Note: .gitattributes in the repo overrides your global Git config.");
+        k ~= Row(PrimaryBtn("Initialize", () @trusted { initialize(); }), Btn("Cancel", () @trusted { closeModal(this); }));
+        return LongCol(k, 10);
+    }
+}
 
-    // Footer info
-    auto userConfigInfo = new TextWidget(null, UIString.fromRaw("Note: .gitattributes in the repo overrides your global Git config."d));
-    userConfigInfo.fontSize(8).textColor(0x888888);
-    content.addChild(userConfigInfo);
-
-    // 5. Actions
-    auto actionRow = new HorizontalLayout();
-    import dlangui.widgets.styles : Align;
-    actionRow.layoutWidth(FILL_PARENT).alignment(Align.Right).padding(10);
-    
-    auto btnCancel = new Button(null, UIString.fromRaw("Cancel"d));
-    btnCancel.click = delegate(Widget w) { dlg.close(new Action(2)); return true; };
-    actionRow.addChild(btnCancel);
-    
-    auto btnInit = new Button(null, UIString.fromRaw("Initialize"d));
-    btnInit.click = delegate(Widget w) {
-        try {
-            if (!exists(repoRoot)) mkdirRecurse(repoRoot);
-            
-            write(buildPath(repoRoot, ".gitattributes"), to!string(gitAttributesEdit.text));
-            write(buildPath(repoRoot, ".gitignore"), to!string(gitIgnoreEdit.text));
-            write(buildPath(repoRoot, ".editorconfig"), to!string(editorConfigEdit.text));
-            
-            // Execute git init if .git doesn't exist
-            if (!exists(buildPath(repoRoot, ".git"))) {
-                import std.process : execute;
-                execute(["git", "init", repoRoot]);
-            }
-            
-            parentWindow.showMessageBox(UIString.fromRaw("Success"d), UIString.fromRaw("Repository initialized successfully."d));
-            dlg.close(new Action(1));
-        } catch (Exception e) {
-            parentWindow.showMessageBox(UIString.fromRaw("Error"d), UIString.fromRaw("Failed to initialize: "d ~ to!dstring(e.msg)));
-        }
-        return true;
-    };
-    actionRow.addChild(btnInit);
-    
-    content.addChild(actionRow);
-
-    dlg.addChild(content);
-    dlg.show();
+/// Flow to initialize a repository with .gitattributes and .gitignore.
+void showRepoInitDialog(string repoRoot, TemplateInstaller installer)
+{
+    pushModal(new RepoInitModal(repoRoot, installer));
 }

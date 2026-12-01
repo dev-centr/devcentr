@@ -185,7 +185,7 @@ private bool commandOnPathSilent(string name)
         }
         else
         {
-            auto r = execute(["which", name]);
+            auto r = execute(["which", name], null, Config.suppressConsole);
             return r.status == 0 && r.output.strip.length > 0;
         }
     }

@@ -1,10 +1,9 @@
 module modules.appearance.fonts;
 
-import dlangui;
-import dlangui.graphics.fonts : FontFamily, FontManager, FontWeight;
 import modules.appearance.settings;
 import std.algorithm : equal;
 import std.uni : toLower;
+import std.array : split;
 
 enum string FONT_PREVIEW_PANGRAM =
     "0O 1lI 8B -- The quick brown fox jumps over the lazy dog.";
@@ -27,20 +26,73 @@ string defaultFontPreviewText()
     return FONT_PREVIEW_PANGRAM ~ "\n\n" ~ to!string(FONT_PREVIEW_D_SAMPLE);
 }
 
-private bool isFaceListed(string face)
+version (Windows)
 {
-    auto faces = FontManager.instance.getFaces();
-    if (faces !is null)
+    import core.sys.windows.windows;
+
+    pragma(lib, "gdi32");
+
+    private struct FaceQuery
     {
-        foreach (f; faces)
-        {
-            if (f.face.equal(face))
-                return true;
-        }
+        wstring wanted;
+        bool found;
     }
 
-    auto font = FontManager.instance.getFont(10, FontWeight.Normal, false, FontFamily.MonoSpace, face);
-    return !font.isNull && font.face.toLower == face.toLower;
+    private extern (Windows) int onFontFamily(const(LOGFONTW)* lf, const(TEXTMETRICW)* tm, DWORD type, LPARAM lp) nothrow
+    {
+        auto q = cast(FaceQuery*) lp;
+        size_t n;
+        while (n < lf.lfFaceName.length && lf.lfFaceName[n] != 0)
+            n++;
+        if (lf.lfFaceName[0 .. n] == q.wanted)
+        {
+            q.found = true;
+            return 0;
+        }
+        return 1;
+    }
+}
+
+/// True when the OS font list has `face` (GDI enumeration on Windows, fc-list elsewhere).
+private bool isFaceListed(string face)
+{
+    version (Windows)
+    {
+        import std.utf : toUTF16;
+
+        FaceQuery q;
+        q.wanted = toUTF16(face);
+        if (q.wanted.length >= LF_FACESIZE)
+            return false;
+        LOGFONTW lf;
+        lf.lfCharSet = DEFAULT_CHARSET;
+        lf.lfFaceName[0 .. q.wanted.length] = q.wanted[];
+        auto dc = GetDC(null);
+        scope (exit)
+            ReleaseDC(null, dc);
+        EnumFontFamiliesExW(dc, &lf, cast(FONTENUMPROCW) &onFontFamily, cast(LPARAM)&q, 0);
+        return q.found;
+    }
+    else
+    {
+        import std.process : execute, Config;
+        import std.string : splitLines, strip;
+
+        try
+        {
+            auto r = execute(["fc-list", ":", "family"], null, Config.suppressConsole);
+            if (r.status != 0)
+                return false;
+            foreach (line; r.output.splitLines)
+                foreach (fam; line.split(","))
+                    if (fam.strip.toLower == face.toLower)
+                        return true;
+        }
+        catch (Exception)
+        {
+        }
+        return false;
+    }
 }
 
 private string[] monaspaceFaceVariants()
@@ -71,40 +123,10 @@ bool isCodeFontInstalled(string face)
     return isFaceListed(face);
 }
 
-/// Re-enumerate system fonts after an install so preview/status can update in-place.
+/// Re-enumerate system fonts after an install. Font checks query the OS each
+/// time (no cache), so this is a no-op kept for callers.
 void refreshCodeFontCache()
 {
-    if (FontManager.instance is null)
-        return;
-
-    FontManager.instance.clearGlyphCaches();
-
-    version (Windows)
-    {
-        import dlangui.platforms.windows.win32fonts : Win32FontManager;
-        auto fm = cast(Win32FontManager) FontManager.instance;
-        if (fm !is null)
-            fm.initialize();
-    }
-}
-
-/// Apply the user's preferred code font to a widget.
-void applyCodeFont(Widget w)
-{
-    if (w is null)
-        return;
-    auto s = loadAppearanceSettings();
-    w.fontFamily(FontFamily.MonoSpace);
-    w.fontFace(codeFontFaceList(s.codeFontFace));
-}
-
-/// Preview pane: wear only the selected face (no silent Consolas fallback in the label).
-void applyPreviewCodeFont(Widget w, string face)
-{
-    if (w is null)
-        return;
-    w.fontFamily(FontFamily.MonoSpace);
-    w.fontFace(codeFontFaceList(normalizeCodeFontFace(face)));
 }
 
 /// Current primary face name (for labels / dialogs).

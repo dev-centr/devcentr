@@ -1,6 +1,6 @@
 module modules.workflow_templates_store.browser;
 
-import std.process : spawnProcess, wait, environment;
+import std.process : spawnProcess, wait, environment, Config;
 import std.path : buildPath, dirName;
 import std.file : exists, readText;
 import std.string : strip;
@@ -44,18 +44,8 @@ string getWorkflowTemplatesStoreURL()
 /// Returns true if the open command was run (no guarantee the browser actually opened).
 bool openWorkflowTemplatesStore()
 {
-    string url = getWorkflowTemplatesStoreURL();
-    version (Windows)
-    {
-        return wait(spawnProcess(["cmd", "/c", "start", "\"\"", url])) == 0;
-    }
-    else version (Posix)
-    {
-        version (OSX)
-            return spawnProcess("open", [url]).wait() == 0;
-        else
-            return spawnProcess("xdg-open", [url]).wait() == 0;
-    }
-    else
-        return false;
+    import modules.infra.os_open : openUrlInBrowser;
+
+    openUrlInBrowser(getWorkflowTemplatesStoreURL());
+    return true;
 }

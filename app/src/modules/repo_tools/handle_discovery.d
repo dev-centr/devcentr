@@ -118,7 +118,7 @@ private void discoverWindows(RepoToolsRegistry registry, string[] repoRoots)
 // ---------------------------------------------------------------------------
 private void discoverLinux(RepoToolsRegistry registry, string[] repoRoots)
 {
-    import std.process : pipeProcess, Redirect, wait;
+    import std.process : pipeProcess, Redirect, wait, Config;
 
     foreach (root; repoRoots)
     {
@@ -126,7 +126,7 @@ private void discoverLinux(RepoToolsRegistry registry, string[] repoRoots)
         {
             auto pipes = pipeProcess(
                 ["lsof", "+D", root, "-t"],
-                Redirect.stdout | Redirect.stderr);
+                Redirect.stdout | Redirect.stderr, null, Config.suppressConsole);
 
             foreach (rawLine; pipes.stdout.byLine)
             {

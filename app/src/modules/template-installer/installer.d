@@ -76,12 +76,12 @@ class TemplateInstaller
         mkdirRecurse(dirName(path));
         if (!exists(path))
         {
-            auto r = execute(["git", "clone", "--depth", "1", "https://github.com/github/gitignore.git", path]);
+            auto r = execute(["git", "clone", "--depth", "1", "https://github.com/github/gitignore.git", path], null, Config.suppressConsole);
             if (r.status != 0) return false;
         }
         else
         {
-            auto r = execute(["git", "-C", path, "pull"]);
+            auto r = execute(["git", "-C", path, "pull"], null, Config.suppressConsole);
             if (r.status != 0) return false;
         }
         JSONValue metadata;
@@ -134,12 +134,12 @@ class TemplateInstaller
         if (!exists(repoPath))
         {
             mkdirRecurse(cacheRoot);
-            auto result = execute(["git", "clone", templatesRepoUrl, repoPath]);
+            auto result = execute(["git", "clone", templatesRepoUrl, repoPath], null, Config.suppressConsole);
             if (result.status != 0) return false;
         }
         else
         {
-            auto result = execute(["git", "-C", repoPath, "pull"]);
+            auto result = execute(["git", "-C", repoPath, "pull"], null, Config.suppressConsole);
             if (result.status != 0) return false;
         }
 
